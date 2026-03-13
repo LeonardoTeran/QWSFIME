@@ -9,74 +9,64 @@ Diseñar y desarrollar el núcleo de una aplicación web Fullstack tipo QMS (Qua
 - **Frontend**: React 19 con Tailwind CSS, Shadcn/UI
 - **Autenticación**: JWT con sistema de roles
 - **Gráficos**: Recharts
+- **Exportación**: OpenPyXL para Excel
 
 ## User Personas
-1. **Administrador (Admin)**: Acceso total al sistema, gestión de usuarios y configuración
-2. **Auditor**: Gestión de auditorías, riesgos y aprobación de documentos
-3. **Usuario**: Consulta de documentos y CAPAs asignadas
-4. **RH**: Gestión de usuarios y consultas
-5. **Proveedor**: Acceso limitado a módulos específicos
+1. **Administrador (Admin)**: Acceso total al sistema
+2. **Auditor**: Gestión de auditorías, riesgos y aprobación
+3. **Usuario**: Consulta y registro
+4. **RH**: Gestión de requisiciones y evaluaciones
+5. **Proveedor**: Acceso limitado
 
-## Requisitos Core (Implementados)
-- ✅ Autenticación JWT con roles
-- ✅ Dashboard KPI con gráficos (Recharts)
-- ✅ Control de Documentos con versionado
-- ✅ Acciones Correctivas CAPA con ciclo PHVA
-- ✅ Análisis de causa raíz (5 Por Qués)
-- ✅ Gestión de Riesgos con matriz 5x5
-- ✅ Auditorías Internas con hallazgos
-- ✅ Gestión de Usuarios por rol
-- ✅ Sistema de permisos basado en roles
+## Módulos Implementados (Marzo 2026)
 
-## Lo que se ha Implementado (Marzo 2026)
+### ✅ Gestión de Calidad
+- **Dashboard KPI**: Indicadores con gráficos Recharts
+- **Control de Documentos**: CRUD con versionado y aprobación
+- **Acciones Correctivas (CAPA)**: Ciclo PHVA + Análisis 5 Por Qués
+- **Gestión de Riesgos**: Matriz 5x5 ISO 9001:2015
+- **Auditorías Internas**: Programación y hallazgos
 
-### Backend (/app/backend/server.py)
-- Modelos completos: User, Document, CAPA, Risk, Audit
-- CRUD completo para todos los módulos
-- Sistema de autenticación JWT
-- Permisos por rol
-- Generación automática de códigos (DOC, CAPA, RIE, AUD)
-- Cálculo automático de nivel de riesgo
+### ✅ Recursos Humanos
+- **Requisiciones de Personal**: Solicitud, aprobación, seguimiento
+- **Evaluaciones 360°**: Criterios configurables, puntuación automática
 
-### Frontend
-- Login/Registro con credenciales de demo
-- Dashboard con KPIs y gráficos
-- Módulo de Documentos con filtros y aprobación
-- Módulo CAPA con ciclo PHVA visual y 5 Por Qués
-- Módulo de Riesgos con matriz 5x5 interactiva
-- Módulo de Auditorías con hallazgos
-- Módulo de Usuarios con gestión completa
-- Página de Configuración
+### ✅ Operaciones
+- **Quejas de Clientes**: Registro, prioridad, seguimiento, vinculación CAPA
+- **Evaluación de Proveedores**: Criterios, calificación, rating A-B-C-D
 
-## Backlog Priorizado
+### ✅ Administración
+- **Gestión de Usuarios**: CRUD completo con roles
+- **Configuración**: Parámetros del sistema
 
-### P0 (Crítico)
-- ✅ Todos los módulos core implementados
-
-### P1 (Alta Prioridad)
-- [ ] Carga y descarga de archivos PDF/Excel
-- [ ] Exportación de tablas a Excel
-- [ ] Notificaciones por email
-- [ ] Flujo de aprobación de documentos multinivel
-
-### P2 (Media Prioridad)
-- [ ] Módulo de Recursos Humanos (Requisiciones, Evaluación 360°)
-- [ ] Módulo de Operaciones (Quejas clientes, Evaluación proveedores)
-- [ ] Proyectos de Mejora
-- [ ] Reportes PDF automatizados
-
-### P3 (Baja Prioridad)
-- [ ] Dashboard personalizable
-- [ ] Integración con calendario
-- [ ] API móvil
+### ✅ Funcionalidades Técnicas
+- **Exportación a Excel**: Documentos, CAPAs, Riesgos, Quejas
+- **Sistema de Permisos**: Basado en roles JWT
+- **Códigos Automáticos**: DOC, CAPA, RIE, AUD, REQ, EVA, QUE, PRV
 
 ## Credenciales de Demostración
 - **Email**: admin@qms.com
 - **Password**: admin123
 - **Rol**: Administrador
 
+## Backlog Pendiente
+
+### P1 (Alta Prioridad)
+- [ ] Carga y visualización de archivos PDF
+- [ ] Notificaciones por email (recordatorios)
+- [ ] Flujo de aprobación multinivel
+
+### P2 (Media Prioridad)
+- [ ] Dashboard personalizable
+- [ ] Reportes PDF automatizados
+- [ ] Integración con calendario
+
+### P3 (Baja Prioridad)
+- [ ] API móvil
+- [ ] Internacionalización
+- [ ] Auditoría de cambios (logs)
+
 ## Próximas Acciones
 1. Implementar carga de archivos PDF para documentos
-2. Agregar exportación a Excel en todas las tablas
-3. Sistema de notificaciones por email
-4. Módulo de Recursos Humanos
+2. Agregar notificaciones por email
+3. Mejorar reportes con gráficos en PDF
