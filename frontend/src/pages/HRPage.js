@@ -88,6 +88,21 @@ const HRPage = () => {
     fecha_requerida: ''
   });
   
+  // Edit Requisition state
+  const [showEditReqModal, setShowEditReqModal] = useState(false);
+  const [selectedReq, setSelectedReq] = useState(null);
+  const [editReqFormData, setEditReqFormData] = useState({
+    puesto: '',
+    departamento: '',
+    cantidad: 1,
+    tipo_contrato: '',
+    justificacion: '',
+    perfil_requerido: '',
+    salario_estimado: '',
+    fecha_requerida: '',
+    status: ''
+  });
+  
   // Evaluations state
   const [evaluations, setEvaluations] = useState([]);
   const [loadingEval, setLoadingEval] = useState(true);
