@@ -397,7 +397,7 @@ const DocumentsPage = () => {
                     <TableCell>{getStatusBadge(doc.status)}</TableCell>
                     <TableCell>{doc.departamento || '-'}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -409,6 +409,29 @@ const DocumentsPage = () => {
                         >
                           <Eye size={16} />
                         </Button>
+                        {doc.archivo_url ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownloadFile(doc)}
+                            className="text-green-600 hover:text-green-700"
+                            title="Descargar archivo"
+                            data-testid={`download-doc-${doc.id}`}
+                          >
+                            <Download size={16} />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openUploadModal(doc)}
+                            className="text-purple-600 hover:text-purple-700"
+                            title="Subir archivo"
+                            data-testid={`upload-doc-${doc.id}`}
+                          >
+                            <Upload size={16} />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="sm"
