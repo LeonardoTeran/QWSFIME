@@ -187,6 +187,89 @@ const DocumentsPage = () => {
     });
   };
 
+  // Funciones para carga/descarga de archivos
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const allowedTypes = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx'];
+      const ext = '.' + file.name.split('.').pop().toLowerCase();
+      if (!allowedTypes.includes(ext)) {
+        toast.error('Tipo de archivo no permitido. Use PDF, Word, Excel o PowerPoint.');
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error('El archivo excede el tamaño máximo de 10MB');
+        return;
+      }
+      setSelectedFile(file);
+    }
+  };
+
+  const handleUploadFile = async () => {
+    if (!selectedFile || !selectedDoc) return;
+    
+    setUploadingFile(true);
+    const formDataUpload = new FormData();
+    formDataUpload.append('file', selectedFile);
+    
+    try {
+      await axios.post(`${API}/documents/${selectedDoc.id}/upload`, formDataUpload, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Archivo subido correctamente');
+      setShowUploadModal(false);
+      setSelectedFile(null);
+      fetchDocuments();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al subir archivo');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDownloadFile = async (doc) => {
+    try {
+      const response = await axios.get(`${API}/documents/${doc.id}/download`, {
+        responseType: 'blob'
+      });
+      
+      // Crear link de descarga
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', doc.archivo_nombre || 'documento.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      
+      toast.success('Archivo descargado');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al descargar archivo');
+    }
+  };
+
+  const handleDeleteFile = async (doc) => {
+    if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
+    
+    try {
+      await axios.delete(`${API}/documents/${doc.id}/file`);
+      toast.success('Archivo eliminado');
+      fetchDocuments();
+      if (showViewModal && selectedDoc?.id === doc.id) {
+        setSelectedDoc({...selectedDoc, archivo_url: null, archivo_nombre: null});
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al eliminar archivo');
+    }
+  };
+
+  const openUploadModal = (doc) => {
+    setSelectedDoc(doc);
+    setSelectedFile(null);
+    setShowUploadModal(true);
+  };
+
   const filteredDocuments = documents.filter(doc => {
     const matchesSearch = doc.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          doc.codigo.toLowerCase().includes(searchTerm.toLowerCase());
