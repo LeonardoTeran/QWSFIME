@@ -887,6 +887,14 @@ async def delete_document(
     current_user: dict = Depends(require_roles([UserRole.ADMIN]))
 ):
     """Elimina un documento (solo Admin)"""
+    # Obtener documento para eliminar archivo asociado
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if doc and doc.get("archivo_url"):
+        # Eliminar archivo físico
+        file_path = ROOT_DIR / "uploads" / doc["archivo_url"].split("/")[-1]
+        if file_path.exists():
+            file_path.unlink()
+    
     result = await db.documents.delete_one({"id": doc_id})
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Documento no encontrado")
@@ -895,6 +903,133 @@ async def delete_document(
     await db.document_versions.delete_many({"document_id": doc_id})
     
     return {"message": "Documento eliminado correctamente"}
+
+# --- Endpoints de Archivos para Documentos ---
+UPLOAD_DIR = ROOT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
+ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"}
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+
+@api_router.post("/documents/{doc_id}/upload")
+async def upload_document_file(
+    doc_id: str,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user)
+):
+    """Sube un archivo PDF/Office a un documento"""
+    # Verificar que el documento existe
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    # Verificar extensión
+    file_ext = Path(file.filename).suffix.lower()
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Tipo de archivo no permitido. Extensiones válidas: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Leer contenido y verificar tamaño
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="El archivo excede el tamaño máximo de 10MB")
+    
+    # Generar nombre único
+    unique_filename = f"{doc_id}_{uuid.uuid4().hex[:8]}{file_ext}"
+    file_path = UPLOAD_DIR / unique_filename
+    
+    # Eliminar archivo anterior si existe
+    if doc.get("archivo_url"):
+        old_file = UPLOAD_DIR / doc["archivo_url"].split("/")[-1]
+        if old_file.exists():
+            old_file.unlink()
+    
+    # Guardar archivo
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    # Actualizar documento en BD
+    now = datetime.now(timezone.utc).isoformat()
+    await db.documents.update_one(
+        {"id": doc_id},
+        {"$set": {
+            "archivo_url": f"/api/documents/{doc_id}/download",
+            "archivo_nombre": file.filename,
+            "updated_at": now
+        }}
+    )
+    
+    updated_doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    return {
+        "message": "Archivo subido correctamente",
+        "archivo_nombre": file.filename,
+        "archivo_url": updated_doc["archivo_url"]
+    }
+
+@api_router.get("/documents/{doc_id}/download")
+async def download_document_file(
+    doc_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Descarga el archivo asociado a un documento"""
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    if not doc.get("archivo_url"):
+        raise HTTPException(status_code=404, detail="El documento no tiene archivo adjunto")
+    
+    # Buscar archivo
+    for file_path in UPLOAD_DIR.iterdir():
+        if file_path.name.startswith(doc_id):
+            content_type = "application/pdf"
+            if file_path.suffix in [".doc", ".docx"]:
+                content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            elif file_path.suffix in [".xls", ".xlsx"]:
+                content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            elif file_path.suffix in [".ppt", ".pptx"]:
+                content_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            
+            return StreamingResponse(
+                io.BytesIO(file_path.read_bytes()),
+                media_type=content_type,
+                headers={"Content-Disposition": f"attachment; filename={doc.get('archivo_nombre', file_path.name)}"}
+            )
+    
+    raise HTTPException(status_code=404, detail="Archivo no encontrado en el servidor")
+
+@api_router.delete("/documents/{doc_id}/file")
+async def delete_document_file(
+    doc_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Elimina el archivo asociado a un documento"""
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    if not doc.get("archivo_url"):
+        raise HTTPException(status_code=404, detail="El documento no tiene archivo adjunto")
+    
+    # Buscar y eliminar archivo
+    for file_path in UPLOAD_DIR.iterdir():
+        if file_path.name.startswith(doc_id):
+            file_path.unlink()
+            break
+    
+    # Actualizar documento en BD
+    now = datetime.now(timezone.utc).isoformat()
+    await db.documents.update_one(
+        {"id": doc_id},
+        {"$set": {
+            "archivo_url": None,
+            "archivo_nombre": None,
+            "updated_at": now
+        }}
+    )
+    
+    return {"message": "Archivo eliminado correctamente"}
 
 # =============================================================================
 # RUTAS DE ACCIONES CORRECTIVAS (CAPA)
