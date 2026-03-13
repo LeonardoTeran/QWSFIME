@@ -19,7 +19,11 @@ import './App.css';
 
 // Componente para rutas protegidas con título dinámico
 const ProtectedRoute = ({ children, title }) => {
-  return <Layout title={title}>{children}</Layout>;
+  return (
+    <Layout title={title}>
+      {children}
+    </Layout>
+  );
 };
 
 function App() {

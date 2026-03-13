@@ -3,12 +3,12 @@
 // =============================================================================
 
 import React, { useState } from 'react';
-import { Outlet, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Sidebar from './Sidebar';
 import Header from './Header';
 
-const Layout = ({ title }) => {
+const Layout = ({ title, children }) => {
   const { isAuthenticated, loading } = useAuth();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -43,7 +43,7 @@ const Layout = ({ title }) => {
           onMenuClick={() => setMobileOpen(true)} 
         />
         <div className="page-container">
-          <Outlet />
+          {children}
         </div>
       </main>
     </div>
