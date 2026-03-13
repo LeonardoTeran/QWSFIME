@@ -373,6 +373,161 @@ class DashboardKPIs(BaseModel):
     tendencia_capas: List[dict]
     tendencia_riesgos: List[dict]
 
+# --- RH: Requisiciones de Personal ---
+class RequisitionBase(BaseModel):
+    puesto: str
+    departamento: str
+    cantidad: int = 1
+    tipo_contrato: str  # temporal, permanente, proyecto
+    justificacion: str
+    perfil_requerido: Optional[str] = None
+    salario_estimado: Optional[float] = None
+    fecha_requerida: Optional[str] = None
+
+class RequisitionCreate(RequisitionBase):
+    pass
+
+class RequisitionResponse(RequisitionBase):
+    id: str
+    numero: str
+    status: RequisitionStatus
+    solicitante_id: str
+    aprobador_id: Optional[str] = None
+    fecha_aprobacion: Optional[str] = None
+    comentarios: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+class RequisitionUpdate(BaseModel):
+    status: Optional[RequisitionStatus] = None
+    comentarios: Optional[str] = None
+    aprobador_id: Optional[str] = None
+
+# --- RH: Evaluación de Desempeño 360° ---
+class EvaluationCriteria(BaseModel):
+    criterio: str
+    peso: float = 1.0  # Peso del criterio
+    calificacion: Optional[int] = None  # 1-5
+    comentario: Optional[str] = None
+
+class EvaluationBase(BaseModel):
+    empleado_id: str
+    periodo: str  # Ej: "2026-Q1"
+    tipo: EvaluationType
+    criterios: List[EvaluationCriteria] = []
+
+class EvaluationCreate(EvaluationBase):
+    pass
+
+class EvaluationResponse(EvaluationBase):
+    id: str
+    numero: str
+    status: EvaluationStatus
+    evaluador_id: str
+    puntuacion_total: Optional[float] = None
+    fortalezas: Optional[str] = None
+    areas_mejora: Optional[str] = None
+    plan_desarrollo: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+class EvaluationUpdate(BaseModel):
+    status: Optional[EvaluationStatus] = None
+    criterios: Optional[List[EvaluationCriteria]] = None
+    fortalezas: Optional[str] = None
+    areas_mejora: Optional[str] = None
+    plan_desarrollo: Optional[str] = None
+
+# --- Operaciones: Quejas de Clientes ---
+class ComplaintBase(BaseModel):
+    cliente: str
+    contacto: Optional[str] = None
+    producto_servicio: str
+    descripcion: str
+    prioridad: ComplaintPriority = ComplaintPriority.MEDIA
+    fecha_incidente: Optional[str] = None
+
+class ComplaintCreate(ComplaintBase):
+    pass
+
+class ComplaintResponse(ComplaintBase):
+    id: str
+    numero: str
+    status: ComplaintStatus
+    responsable_id: Optional[str] = None
+    capa_id: Optional[str] = None  # Vinculación con CAPA
+    accion_inmediata: Optional[str] = None
+    causa_raiz: Optional[str] = None
+    solucion: Optional[str] = None
+    fecha_resolucion: Optional[str] = None
+    satisfaccion_cliente: Optional[int] = None  # 1-5
+    created_by: str
+    created_at: str
+    updated_at: str
+
+class ComplaintUpdate(BaseModel):
+    status: Optional[ComplaintStatus] = None
+    prioridad: Optional[ComplaintPriority] = None
+    responsable_id: Optional[str] = None
+    capa_id: Optional[str] = None
+    accion_inmediata: Optional[str] = None
+    causa_raiz: Optional[str] = None
+    solucion: Optional[str] = None
+    satisfaccion_cliente: Optional[int] = None
+
+# --- Operaciones: Evaluación de Proveedores ---
+class SupplierCriteria(BaseModel):
+    criterio: str
+    peso: float = 1.0
+    calificacion: Optional[int] = None  # 1-5
+    evidencia: Optional[str] = None
+
+class SupplierBase(BaseModel):
+    nombre: str
+    rfc: Optional[str] = None
+    contacto: Optional[str] = None
+    email: Optional[str] = None
+    telefono: Optional[str] = None
+    categoria: str  # materiales, servicios, equipos
+    productos_servicios: Optional[str] = None
+
+class SupplierCreate(SupplierBase):
+    pass
+
+class SupplierResponse(SupplierBase):
+    id: str
+    codigo: str
+    calificacion_actual: Optional[float] = None
+    rating: Optional[SupplierRating] = None
+    ultima_evaluacion: Optional[str] = None
+    activo: bool
+    created_at: str
+    updated_at: str
+
+class SupplierUpdate(BaseModel):
+    nombre: Optional[str] = None
+    contacto: Optional[str] = None
+    email: Optional[str] = None
+    telefono: Optional[str] = None
+    categoria: Optional[str] = None
+    activo: Optional[bool] = None
+
+class SupplierEvaluationBase(BaseModel):
+    proveedor_id: str
+    periodo: str
+    criterios: List[SupplierCriteria] = []
+
+class SupplierEvaluationCreate(SupplierEvaluationBase):
+    pass
+
+class SupplierEvaluationResponse(SupplierEvaluationBase):
+    id: str
+    puntuacion_total: float
+    rating: SupplierRating
+    observaciones: Optional[str] = None
+    evaluador_id: str
+    created_at: str
+
 # =============================================================================
 # FUNCIONES DE UTILIDAD
 # =============================================================================
