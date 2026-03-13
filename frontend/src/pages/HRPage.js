@@ -186,6 +186,47 @@ const HRPage = () => {
     }
   };
 
+  const openEditReqModal = (req) => {
+    setSelectedReq(req);
+    setEditReqFormData({
+      puesto: req.puesto || '',
+      departamento: req.departamento || '',
+      cantidad: req.cantidad || 1,
+      tipo_contrato: req.tipo_contrato || '',
+      justificacion: req.justificacion || '',
+      perfil_requerido: req.perfil_requerido || '',
+      salario_estimado: req.salario_estimado || '',
+      fecha_requerida: req.fecha_requerida || '',
+      status: req.status || ''
+    });
+    setShowEditReqModal(true);
+  };
+
+  const handleEditRequisition = async (e) => {
+    e.preventDefault();
+    if (!selectedReq) return;
+    
+    try {
+      const dataToSend = {
+        puesto: editReqFormData.puesto,
+        departamento: editReqFormData.departamento,
+        cantidad: parseInt(editReqFormData.cantidad),
+        tipo_contrato: editReqFormData.tipo_contrato,
+        justificacion: editReqFormData.justificacion,
+        perfil_requerido: editReqFormData.perfil_requerido,
+        salario_estimado: editReqFormData.salario_estimado ? parseFloat(editReqFormData.salario_estimado) : null,
+        fecha_requerida: editReqFormData.fecha_requerida,
+        status: editReqFormData.status
+      };
+      await axios.put(`${API}/requisitions/${selectedReq.id}`, dataToSend);
+      toast.success('Requisición actualizada exitosamente');
+      setShowEditReqModal(false);
+      fetchRequisitions();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar requisición');
+    }
+  };
+
   const handleCreateEvaluation = async (e) => {
     e.preventDefault();
     try {
