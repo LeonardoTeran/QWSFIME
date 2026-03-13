@@ -193,6 +193,34 @@ const AuditsPage = () => {
     }
   };
 
+  const openEditModal = (audit) => {
+    setSelectedAudit(audit);
+    setEditFormData({
+      titulo: audit.titulo || '',
+      tipo: audit.tipo || '',
+      proceso_auditado: audit.proceso_auditado || '',
+      fecha_programada: audit.fecha_programada || '',
+      objetivo: audit.objetivo || '',
+      alcance: audit.alcance || '',
+      status: audit.status || ''
+    });
+    setShowEditModal(true);
+  };
+
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    if (!selectedAudit) return;
+    
+    try {
+      await axios.put(`${API}/audits/${selectedAudit.id}`, editFormData);
+      toast.success('Auditoría actualizada exitosamente');
+      setShowEditModal(false);
+      fetchAudits();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar auditoría');
+    }
+  };
+
   const resetForm = () => {
     setFormData({
       titulo: '',
