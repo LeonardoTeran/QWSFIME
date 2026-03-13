@@ -727,6 +727,145 @@ const HRPage = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Edit Requisition Modal */}
+      <Dialog open={showEditReqModal} onOpenChange={setShowEditReqModal}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Editar Requisición</DialogTitle>
+            <DialogDescription>
+              Modifique los datos de la requisición {selectedReq?.numero}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditRequisition}>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-puesto">Puesto *</Label>
+                  <Input
+                    id="edit-puesto"
+                    value={editReqFormData.puesto}
+                    onChange={(e) => setEditReqFormData({...editReqFormData, puesto: e.target.value})}
+                    required
+                    data-testid="edit-req-puesto"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-departamento">Departamento *</Label>
+                  <Input
+                    id="edit-departamento"
+                    value={editReqFormData.departamento}
+                    onChange={(e) => setEditReqFormData({...editReqFormData, departamento: e.target.value})}
+                    required
+                    data-testid="edit-req-departamento"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-cantidad">Cantidad *</Label>
+                  <Input
+                    id="edit-cantidad"
+                    type="number"
+                    min="1"
+                    value={editReqFormData.cantidad}
+                    onChange={(e) => setEditReqFormData({...editReqFormData, cantidad: e.target.value})}
+                    data-testid="edit-req-cantidad"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-tipo_contrato">Tipo de Contrato *</Label>
+                  <Select 
+                    value={editReqFormData.tipo_contrato}
+                    onValueChange={(value) => setEditReqFormData({...editReqFormData, tipo_contrato: value})}
+                  >
+                    <SelectTrigger data-testid="edit-req-tipo">
+                      <SelectValue placeholder="Seleccionar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="permanente">Permanente</SelectItem>
+                      <SelectItem value="temporal">Temporal</SelectItem>
+                      <SelectItem value="proyecto">Por Proyecto</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-justificacion">Justificación *</Label>
+                <Textarea
+                  id="edit-justificacion"
+                  value={editReqFormData.justificacion}
+                  onChange={(e) => setEditReqFormData({...editReqFormData, justificacion: e.target.value})}
+                  required
+                  data-testid="edit-req-justificacion"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-perfil">Perfil Requerido</Label>
+                <Textarea
+                  id="edit-perfil"
+                  value={editReqFormData.perfil_requerido}
+                  onChange={(e) => setEditReqFormData({...editReqFormData, perfil_requerido: e.target.value})}
+                  data-testid="edit-req-perfil"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-salario">Salario Estimado</Label>
+                  <Input
+                    id="edit-salario"
+                    type="number"
+                    value={editReqFormData.salario_estimado}
+                    onChange={(e) => setEditReqFormData({...editReqFormData, salario_estimado: e.target.value})}
+                    data-testid="edit-req-salario"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-fecha_req">Fecha Requerida</Label>
+                  <Input
+                    id="edit-fecha_req"
+                    type="date"
+                    value={editReqFormData.fecha_requerida}
+                    onChange={(e) => setEditReqFormData({...editReqFormData, fecha_requerida: e.target.value})}
+                    data-testid="edit-req-fecha"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="edit-status">Estado</Label>
+                <Select 
+                  value={editReqFormData.status}
+                  onValueChange={(value) => setEditReqFormData({...editReqFormData, status: value})}
+                >
+                  <SelectTrigger data-testid="edit-req-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pendiente">Pendiente</SelectItem>
+                    <SelectItem value="aprobada">Aprobada</SelectItem>
+                    <SelectItem value="en_proceso">En Proceso</SelectItem>
+                    <SelectItem value="cubierta">Cubierta</SelectItem>
+                    <SelectItem value="cancelada">Cancelada</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditReqModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-req">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
