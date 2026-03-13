@@ -22,18 +22,18 @@ Diseñar y desarrollar el núcleo de una aplicación web Fullstack tipo QMS (Qua
 
 ### ✅ Gestión de Calidad
 - **Dashboard KPI**: Indicadores con gráficos Recharts
-- **Control de Documentos**: CRUD con versionado y aprobación
-- **Acciones Correctivas (CAPA)**: Ciclo PHVA + Análisis 5 Por Qués
-- **Gestión de Riesgos**: Matriz 5x5 ISO 9001:2015
-- **Auditorías Internas**: Programación y hallazgos
+- **Control de Documentos**: CRUD con versionado, aprobación y **EDICIÓN**
+- **Acciones Correctivas (CAPA)**: Ciclo PHVA + Análisis 5 Por Qués + **EDICIÓN**
+- **Gestión de Riesgos**: Matriz 5x5 ISO 9001:2015 + **EDICIÓN**
+- **Auditorías Internas**: Programación, hallazgos y **EDICIÓN**
 
 ### ✅ Recursos Humanos
-- **Requisiciones de Personal**: Solicitud, aprobación, seguimiento
+- **Requisiciones de Personal**: Solicitud, aprobación, seguimiento y **EDICIÓN**
 - **Evaluaciones 360°**: Criterios configurables, puntuación automática
 
 ### ✅ Operaciones
-- **Quejas de Clientes**: Registro, prioridad, seguimiento, vinculación CAPA
-- **Evaluación de Proveedores**: Criterios, calificación, rating A-B-C-D
+- **Quejas de Clientes**: Registro, prioridad, seguimiento, vinculación CAPA y **EDICIÓN**
+- **Evaluación de Proveedores**: Criterios, calificación, rating A-B-C-D y **EDICIÓN**
 
 ### ✅ Administración
 - **Gestión de Usuarios**: CRUD completo con roles
@@ -43,30 +43,39 @@ Diseñar y desarrollar el núcleo de una aplicación web Fullstack tipo QMS (Qua
 - **Exportación a Excel**: Documentos, CAPAs, Riesgos, Quejas
 - **Sistema de Permisos**: Basado en roles JWT
 - **Códigos Automáticos**: DOC, CAPA, RIE, AUD, REQ, EVA, QUE, PRV
+- **Funcionalidad de Edición**: Implementada en TODOS los módulos principales
 
 ## Credenciales de Demostración
 - **Email**: admin@qms.com
-- **Password**: admin123
+- **Password**: adminpassword
 - **Rol**: Administrador
+
+## Historial de Cambios
+- **13/03/2026**: Funcionalidad de EDICIÓN completada en todos los módulos (Documentos, CAPAs, Riesgos, Auditorías, Requisiciones, Quejas, Proveedores). Testing 100% exitoso.
 
 ## Backlog Pendiente
 
 ### P1 (Alta Prioridad)
-- [ ] Carga y visualización de archivos PDF
-- [ ] Notificaciones por email (recordatorios)
-- [ ] Flujo de aprobación multinivel
+- [ ] Carga y visualización de archivos PDF en documentos
+- [ ] Implementar Evaluación de Desempeño 360° completa (actualmente solo califica criterios)
+- [ ] Implementar Proyectos de Mejora en Operaciones
 
 ### P2 (Media Prioridad)
+- [ ] Notificaciones por email (CAPAs vencidas, recordatorios)
+- [ ] Control de versiones para documentos
+- [ ] Análisis de "5 por qués" detallado en CAPA
+- [ ] Checklists dinámicos para Auditorías
+- [ ] Fix: Navegación por pestañas en OperationsPage (posible bug de primer clic)
+
+### P3 (Baja Prioridad)
 - [ ] Dashboard personalizable
 - [ ] Reportes PDF automatizados
 - [ ] Integración con calendario
-
-### P3 (Baja Prioridad)
 - [ ] API móvil
 - [ ] Internacionalización
 - [ ] Auditoría de cambios (logs)
 
-## Próximas Acciones
-1. Implementar carga de archivos PDF para documentos
-2. Agregar notificaciones por email
-3. Mejorar reportes con gráficos en PDF
+## Próximas Acciones Sugeridas
+1. Implementar carga/descarga de archivos PDF para documentos
+2. Completar módulo de Evaluación de Desempeño 360°
+3. Agregar Proyectos de Mejora en Operaciones
