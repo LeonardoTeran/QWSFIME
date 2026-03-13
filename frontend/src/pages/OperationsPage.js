@@ -390,17 +390,28 @@ const OperationsPage = () => {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedComplaint(complaint);
-                              setShowComplaintDetailModal(true);
-                            }}
-                            data-testid={`view-complaint-${complaint.id}`}
-                          >
-                            <Eye size={16} />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedComplaint(complaint);
+                                setShowComplaintDetailModal(true);
+                              }}
+                              data-testid={`view-complaint-${complaint.id}`}
+                            >
+                              <Eye size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditComplaintModal(complaint)}
+                              className="text-blue-600 hover:text-blue-700"
+                              data-testid={`edit-complaint-${complaint.id}`}
+                            >
+                              <Edit size={16} />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
