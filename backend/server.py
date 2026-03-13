@@ -351,6 +351,10 @@ class AuditResponse(AuditBase):
 
 class AuditUpdate(BaseModel):
     titulo: Optional[str] = None
+    tipo: Optional[str] = None
+    proceso_auditado: Optional[str] = None
+    objetivo: Optional[str] = None
+    alcance: Optional[str] = None
     status: Optional[AuditStatus] = None
     fecha_programada: Optional[str] = None
     fecha_inicio: Optional[str] = None
