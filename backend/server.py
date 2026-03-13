@@ -1,15 +1,25 @@
-from fastapi import FastAPI, APIRouter
+# =============================================================================
+# QualityWeb360 - Sistema de Gestión de Calidad (QMS)
+# Backend API - FastAPI + MongoDB
+# =============================================================================
+
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, UploadFile, File, Query
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, EmailStr
+from typing import List, Optional
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime, timezone, timedelta
+import jwt
+import bcrypt
+from enum import Enum
+import io
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -19,52 +29,1113 @@ mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+# JWT Configuration
+JWT_SECRET = os.environ.get('JWT_SECRET', 'qms_secret_key_2024_quality_web_360')
+JWT_ALGORITHM = "HS256"
+JWT_EXPIRATION_HOURS = 24
+
+# Create the main app
+app = FastAPI(title="QualityWeb360 API", version="1.0.0")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Security
+security = HTTPBearer()
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+)
+logger = logging.getLogger(__name__)
+
+# =============================================================================
+# ENUMS - Enumeraciones del sistema
+# =============================================================================
+
+class UserRole(str, Enum):
+    ADMIN = "admin"
+    AUDITOR = "auditor"
+    USUARIO = "usuario"
+    RH = "rh"
+    PROVEEDOR = "proveedor"
+
+class DocumentStatus(str, Enum):
+    BORRADOR = "borrador"
+    EN_REVISION = "en_revision"
+    APROBADO = "aprobado"
+    OBSOLETO = "obsoleto"
+
+class DocumentType(str, Enum):
+    PROCEDIMIENTO = "procedimiento"
+    INSTRUCTIVO = "instructivo"
+    FORMATO = "formato"
+    MANUAL = "manual"
+    POLITICA = "politica"
+    REGISTRO = "registro"
+
+class CAPAStatus(str, Enum):
+    ABIERTO = "abierto"
+    EN_PROCESO = "en_proceso"
+    VERIFICACION = "verificacion"
+    CERRADO = "cerrado"
+    CANCELADO = "cancelado"
+
+class CAPAType(str, Enum):
+    CORRECTIVA = "correctiva"
+    PREVENTIVA = "preventiva"
+    MEJORA = "mejora"
+
+class PHVACycle(str, Enum):
+    PLANEAR = "planear"
+    HACER = "hacer"
+    VERIFICAR = "verificar"
+    ACTUAR = "actuar"
+
+class RiskLevel(str, Enum):
+    BAJO = "bajo"
+    MEDIO = "medio"
+    ALTO = "alto"
+    CRITICO = "critico"
+
+class RiskType(str, Enum):
+    RIESGO = "riesgo"
+    OPORTUNIDAD = "oportunidad"
+
+class AuditStatus(str, Enum):
+    PROGRAMADA = "programada"
+    EN_PROCESO = "en_proceso"
+    COMPLETADA = "completada"
+    CANCELADA = "cancelada"
+
+# =============================================================================
+# MODELOS PYDANTIC - Esquemas de datos
+# =============================================================================
+
+# --- Usuarios ---
+class UserBase(BaseModel):
+    email: EmailStr
+    nombre: str
+    apellido: str
+    role: UserRole = UserRole.USUARIO
+    departamento: Optional[str] = None
+    activo: bool = True
+
+class UserCreate(UserBase):
+    password: str
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+class UserResponse(UserBase):
+    id: str
+    created_at: str
+    updated_at: str
+
+class UserUpdate(BaseModel):
+    nombre: Optional[str] = None
+    apellido: Optional[str] = None
+    role: Optional[UserRole] = None
+    departamento: Optional[str] = None
+    activo: Optional[bool] = None
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
+
+# --- Documentos ---
+class DocumentBase(BaseModel):
+    codigo: str
+    titulo: str
+    tipo: DocumentType
+    descripcion: Optional[str] = None
+    departamento: Optional[str] = None
+    proceso: Optional[str] = None
+
+class DocumentCreate(DocumentBase):
+    pass
+
+class DocumentResponse(DocumentBase):
+    id: str
+    version: int
+    status: DocumentStatus
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
+    created_by: str
+    created_at: str
+    updated_at: str
+    aprobado_por: Optional[str] = None
+    fecha_aprobacion: Optional[str] = None
+
+class DocumentUpdate(BaseModel):
+    titulo: Optional[str] = None
+    descripcion: Optional[str] = None
+    departamento: Optional[str] = None
+    proceso: Optional[str] = None
+    status: Optional[DocumentStatus] = None
+
+class DocumentVersionResponse(BaseModel):
+    id: str
+    document_id: str
+    version: int
+    cambios: str
+    archivo_url: Optional[str] = None
+    created_by: str
+    created_at: str
+
+# --- Acciones Correctivas (CAPA) ---
+class FiveWhyAnalysis(BaseModel):
+    pregunta_1: str = ""
+    respuesta_1: str = ""
+    pregunta_2: str = ""
+    respuesta_2: str = ""
+    pregunta_3: str = ""
+    respuesta_3: str = ""
+    pregunta_4: str = ""
+    respuesta_4: str = ""
+    pregunta_5: str = ""
+    respuesta_5: str = ""
+    causa_raiz: str = ""
+
+class CAPABase(BaseModel):
+    titulo: str
+    descripcion: str
+    tipo: CAPAType
+    origen: str  # Fuente del hallazgo (auditoria, queja, etc.)
+    area_afectada: str
+    responsable_id: Optional[str] = None
+
+class CAPACreate(CAPABase):
+    pass
+
+class CAPAResponse(CAPABase):
+    id: str
+    numero: str
+    status: CAPAStatus
+    ciclo_phva: PHVACycle
+    five_whys: Optional[FiveWhyAnalysis] = None
+    acciones_inmediatas: Optional[str] = None
+    acciones_correctivas: Optional[str] = None
+    fecha_compromiso: Optional[str] = None
+    fecha_cierre: Optional[str] = None
+    verificacion_eficacia: Optional[str] = None
+    evidencias: List[str] = []
+    created_by: str
+    created_at: str
+    updated_at: str
+
+class CAPAUpdate(BaseModel):
+    titulo: Optional[str] = None
+    descripcion: Optional[str] = None
+    status: Optional[CAPAStatus] = None
+    ciclo_phva: Optional[PHVACycle] = None
+    five_whys: Optional[FiveWhyAnalysis] = None
+    acciones_inmediatas: Optional[str] = None
+    acciones_correctivas: Optional[str] = None
+    fecha_compromiso: Optional[str] = None
+    fecha_cierre: Optional[str] = None
+    verificacion_eficacia: Optional[str] = None
+    responsable_id: Optional[str] = None
+
+# --- Gestión de Riesgos ---
+class RiskBase(BaseModel):
+    titulo: str
+    descripcion: str
+    tipo: RiskType
+    proceso: str
+    probabilidad: int = Field(ge=1, le=5)  # 1-5
+    impacto: int = Field(ge=1, le=5)  # 1-5
+    controles_existentes: Optional[str] = None
+
+class RiskCreate(RiskBase):
+    pass
+
+class RiskResponse(RiskBase):
+    id: str
+    codigo: str
+    nivel: RiskLevel
+    valor_riesgo: int  # probabilidad * impacto
+    acciones_mitigacion: Optional[str] = None
+    responsable_id: Optional[str] = None
+    fecha_revision: Optional[str] = None
+    activo: bool
+    created_by: str
+    created_at: str
+    updated_at: str
+
+class RiskUpdate(BaseModel):
+    titulo: Optional[str] = None
+    descripcion: Optional[str] = None
+    probabilidad: Optional[int] = None
+    impacto: Optional[int] = None
+    controles_existentes: Optional[str] = None
+    acciones_mitigacion: Optional[str] = None
+    responsable_id: Optional[str] = None
+    activo: Optional[bool] = None
+
+# --- Auditorías ---
+class AuditFinding(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    tipo: str  # no_conformidad, observacion, oportunidad_mejora
+    descripcion: str
+    evidencia: Optional[str] = None
+    clausula_iso: Optional[str] = None
+    capa_id: Optional[str] = None
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class AuditBase(BaseModel):
+    titulo: str
+    tipo: str  # interna, externa, seguimiento
+    proceso_auditado: str
+    fecha_programada: str
+    auditor_lider_id: Optional[str] = None
+    equipo_auditor: List[str] = []
+    objetivo: Optional[str] = None
+    alcance: Optional[str] = None
 
-# Add your routes to the router instead of directly to app
+class AuditCreate(AuditBase):
+    pass
+
+class AuditResponse(AuditBase):
+    id: str
+    numero: str
+    status: AuditStatus
+    fecha_inicio: Optional[str] = None
+    fecha_fin: Optional[str] = None
+    hallazgos: List[AuditFinding] = []
+    conclusion: Optional[str] = None
+    created_by: str
+    created_at: str
+    updated_at: str
+
+class AuditUpdate(BaseModel):
+    titulo: Optional[str] = None
+    status: Optional[AuditStatus] = None
+    fecha_programada: Optional[str] = None
+    fecha_inicio: Optional[str] = None
+    fecha_fin: Optional[str] = None
+    hallazgos: Optional[List[AuditFinding]] = None
+    conclusion: Optional[str] = None
+    auditor_lider_id: Optional[str] = None
+
+# --- Dashboard KPIs ---
+class DashboardKPIs(BaseModel):
+    total_documentos: int
+    documentos_por_estado: dict
+    total_capas: int
+    capas_por_estado: dict
+    capas_por_tipo: dict
+    total_riesgos: int
+    riesgos_por_nivel: dict
+    total_auditorias: int
+    auditorias_por_estado: dict
+    tendencia_capas: List[dict]
+    tendencia_riesgos: List[dict]
+
+# =============================================================================
+# FUNCIONES DE UTILIDAD
+# =============================================================================
+
+def hash_password(password: str) -> str:
+    """Hashea una contraseña usando bcrypt"""
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+def verify_password(password: str, hashed: str) -> bool:
+    """Verifica una contraseña contra su hash"""
+    return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+
+def create_token(user_id: str, role: str) -> str:
+    """Crea un token JWT"""
+    payload = {
+        "sub": user_id,
+        "role": role,
+        "exp": datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS),
+        "iat": datetime.now(timezone.utc)
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def decode_token(token: str) -> dict:
+    """Decodifica un token JWT"""
+    try:
+        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        return payload
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expirado")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token inválido")
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
+    """Obtiene el usuario actual desde el token"""
+    payload = decode_token(credentials.credentials)
+    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password": 0})
+    if not user:
+        raise HTTPException(status_code=401, detail="Usuario no encontrado")
+    return user
+
+def require_roles(allowed_roles: List[UserRole]):
+    """Decorador para requerir roles específicos"""
+    async def role_checker(current_user: dict = Depends(get_current_user)):
+        if current_user["role"] not in [r.value for r in allowed_roles]:
+            raise HTTPException(status_code=403, detail="No tiene permisos para esta acción")
+        return current_user
+    return role_checker
+
+def calculate_risk_level(valor: int) -> RiskLevel:
+    """Calcula el nivel de riesgo basado en el valor"""
+    if valor <= 4:
+        return RiskLevel.BAJO
+    elif valor <= 9:
+        return RiskLevel.MEDIO
+    elif valor <= 16:
+        return RiskLevel.ALTO
+    else:
+        return RiskLevel.CRITICO
+
+def generate_code(prefix: str, counter: int) -> str:
+    """Genera un código único con prefijo"""
+    return f"{prefix}-{datetime.now(timezone.utc).year}-{str(counter).zfill(4)}"
+
+# =============================================================================
+# RUTAS DE AUTENTICACIÓN
+# =============================================================================
+
+@api_router.post("/auth/register", response_model=UserResponse)
+async def register_user(user_data: UserCreate):
+    """Registra un nuevo usuario"""
+    # Verificar si el email ya existe
+    existing = await db.users.find_one({"email": user_data.email})
+    if existing:
+        raise HTTPException(status_code=400, detail="El email ya está registrado")
+    
+    # Crear usuario
+    now = datetime.now(timezone.utc).isoformat()
+    user_dict = {
+        "id": str(uuid.uuid4()),
+        "email": user_data.email,
+        "nombre": user_data.nombre,
+        "apellido": user_data.apellido,
+        "role": user_data.role.value,
+        "departamento": user_data.departamento,
+        "activo": user_data.activo,
+        "password": hash_password(user_data.password),
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.users.insert_one(user_dict)
+    
+    # Remover password del response
+    del user_dict["password"]
+    return user_dict
+
+@api_router.post("/auth/login", response_model=TokenResponse)
+async def login(credentials: UserLogin):
+    """Inicia sesión y retorna un token JWT"""
+    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
+    if not user or not verify_password(credentials.password, user["password"]):
+        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+    
+    if not user.get("activo", True):
+        raise HTTPException(status_code=401, detail="Usuario desactivado")
+    
+    token = create_token(user["id"], user["role"])
+    
+    # Remover password del response
+    user_response = {k: v for k, v in user.items() if k != "password"}
+    
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "user": user_response
+    }
+
+@api_router.get("/auth/me", response_model=UserResponse)
+async def get_me(current_user: dict = Depends(get_current_user)):
+    """Obtiene el perfil del usuario actual"""
+    return current_user
+
+@api_router.put("/auth/me", response_model=UserResponse)
+async def update_me(update_data: UserUpdate, current_user: dict = Depends(get_current_user)):
+    """Actualiza el perfil del usuario actual"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        await db.users.update_one({"id": current_user["id"]}, {"$set": update_dict})
+    
+    updated_user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0, "password": 0})
+    return updated_user
+
+# =============================================================================
+# RUTAS DE USUARIOS (Admin)
+# =============================================================================
+
+@api_router.get("/users", response_model=List[UserResponse])
+async def get_users(
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.RH]))
+):
+    """Lista todos los usuarios (solo Admin/RH)"""
+    users = await db.users.find({}, {"_id": 0, "password": 0}).to_list(1000)
+    return users
+
+@api_router.get("/users/{user_id}", response_model=UserResponse)
+async def get_user(
+    user_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.RH]))
+):
+    """Obtiene un usuario por ID"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    return user
+
+@api_router.put("/users/{user_id}", response_model=UserResponse)
+async def update_user(
+    user_id: str,
+    update_data: UserUpdate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Actualiza un usuario (solo Admin)"""
+    update_dict = {k: v.value if isinstance(v, Enum) else v for k, v in update_data.model_dump().items() if v is not None}
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.users.update_one({"id": user_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    
+    updated_user = await db.users.find_one({"id": user_id}, {"_id": 0, "password": 0})
+    return updated_user
+
+@api_router.delete("/users/{user_id}")
+async def delete_user(
+    user_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina un usuario (solo Admin)"""
+    result = await db.users.delete_one({"id": user_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado")
+    return {"message": "Usuario eliminado correctamente"}
+
+# =============================================================================
+# RUTAS DE DOCUMENTOS
+# =============================================================================
+
+@api_router.get("/documents", response_model=List[DocumentResponse])
+async def get_documents(
+    tipo: Optional[DocumentType] = None,
+    status: Optional[DocumentStatus] = None,
+    departamento: Optional[str] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todos los documentos con filtros opcionales"""
+    query = {}
+    if tipo:
+        query["tipo"] = tipo.value
+    if status:
+        query["status"] = status.value
+    if departamento:
+        query["departamento"] = departamento
+    
+    documents = await db.documents.find(query, {"_id": 0}).to_list(1000)
+    return documents
+
+@api_router.post("/documents", response_model=DocumentResponse)
+async def create_document(
+    doc_data: DocumentCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Crea un nuevo documento"""
+    # Verificar código único
+    existing = await db.documents.find_one({"codigo": doc_data.codigo})
+    if existing:
+        raise HTTPException(status_code=400, detail="El código de documento ya existe")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    doc_dict = {
+        "id": str(uuid.uuid4()),
+        "codigo": doc_data.codigo,
+        "titulo": doc_data.titulo,
+        "tipo": doc_data.tipo.value,
+        "descripcion": doc_data.descripcion,
+        "departamento": doc_data.departamento,
+        "proceso": doc_data.proceso,
+        "version": 1,
+        "status": DocumentStatus.BORRADOR.value,
+        "archivo_url": None,
+        "archivo_nombre": None,
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now,
+        "aprobado_por": None,
+        "fecha_aprobacion": None
+    }
+    
+    await db.documents.insert_one(doc_dict)
+    return doc_dict
+
+@api_router.get("/documents/{doc_id}", response_model=DocumentResponse)
+async def get_document(
+    doc_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene un documento por ID"""
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    return doc
+
+@api_router.put("/documents/{doc_id}", response_model=DocumentResponse)
+async def update_document(
+    doc_id: str,
+    update_data: DocumentUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Actualiza un documento"""
+    update_dict = {k: v.value if isinstance(v, Enum) else v for k, v in update_data.model_dump().items() if v is not None}
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.documents.update_one({"id": doc_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    updated_doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    return updated_doc
+
+@api_router.post("/documents/{doc_id}/approve", response_model=DocumentResponse)
+async def approve_document(
+    doc_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Aprueba un documento"""
+    now = datetime.now(timezone.utc).isoformat()
+    result = await db.documents.update_one(
+        {"id": doc_id},
+        {"$set": {
+            "status": DocumentStatus.APROBADO.value,
+            "aprobado_por": current_user["id"],
+            "fecha_aprobacion": now,
+            "updated_at": now
+        }}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    updated_doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    return updated_doc
+
+@api_router.post("/documents/{doc_id}/new-version", response_model=DocumentResponse)
+async def create_new_version(
+    doc_id: str,
+    cambios: str = Query(..., description="Descripción de los cambios"),
+    current_user: dict = Depends(get_current_user)
+):
+    """Crea una nueva versión del documento"""
+    doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    now = datetime.now(timezone.utc).isoformat()
+    
+    # Guardar versión anterior
+    version_record = {
+        "id": str(uuid.uuid4()),
+        "document_id": doc_id,
+        "version": doc["version"],
+        "cambios": cambios,
+        "archivo_url": doc.get("archivo_url"),
+        "created_by": current_user["id"],
+        "created_at": now
+    }
+    await db.document_versions.insert_one(version_record)
+    
+    # Incrementar versión
+    new_version = doc["version"] + 1
+    await db.documents.update_one(
+        {"id": doc_id},
+        {"$set": {
+            "version": new_version,
+            "status": DocumentStatus.BORRADOR.value,
+            "updated_at": now,
+            "aprobado_por": None,
+            "fecha_aprobacion": None
+        }}
+    )
+    
+    updated_doc = await db.documents.find_one({"id": doc_id}, {"_id": 0})
+    return updated_doc
+
+@api_router.get("/documents/{doc_id}/versions", response_model=List[DocumentVersionResponse])
+async def get_document_versions(
+    doc_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene el historial de versiones de un documento"""
+    versions = await db.document_versions.find({"document_id": doc_id}, {"_id": 0}).to_list(100)
+    return versions
+
+@api_router.delete("/documents/{doc_id}")
+async def delete_document(
+    doc_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina un documento (solo Admin)"""
+    result = await db.documents.delete_one({"id": doc_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Documento no encontrado")
+    
+    # Eliminar versiones relacionadas
+    await db.document_versions.delete_many({"document_id": doc_id})
+    
+    return {"message": "Documento eliminado correctamente"}
+
+# =============================================================================
+# RUTAS DE ACCIONES CORRECTIVAS (CAPA)
+# =============================================================================
+
+@api_router.get("/capas", response_model=List[CAPAResponse])
+async def get_capas(
+    status: Optional[CAPAStatus] = None,
+    tipo: Optional[CAPAType] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todas las acciones correctivas"""
+    query = {}
+    if status:
+        query["status"] = status.value
+    if tipo:
+        query["tipo"] = tipo.value
+    
+    capas = await db.capas.find(query, {"_id": 0}).to_list(1000)
+    return capas
+
+@api_router.post("/capas", response_model=CAPAResponse)
+async def create_capa(
+    capa_data: CAPACreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Crea una nueva acción correctiva"""
+    # Generar número secuencial
+    count = await db.capas.count_documents({})
+    numero = generate_code("CAPA", count + 1)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    capa_dict = {
+        "id": str(uuid.uuid4()),
+        "numero": numero,
+        "titulo": capa_data.titulo,
+        "descripcion": capa_data.descripcion,
+        "tipo": capa_data.tipo.value,
+        "origen": capa_data.origen,
+        "area_afectada": capa_data.area_afectada,
+        "responsable_id": capa_data.responsable_id,
+        "status": CAPAStatus.ABIERTO.value,
+        "ciclo_phva": PHVACycle.PLANEAR.value,
+        "five_whys": None,
+        "acciones_inmediatas": None,
+        "acciones_correctivas": None,
+        "fecha_compromiso": None,
+        "fecha_cierre": None,
+        "verificacion_eficacia": None,
+        "evidencias": [],
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.capas.insert_one(capa_dict)
+    return capa_dict
+
+@api_router.get("/capas/{capa_id}", response_model=CAPAResponse)
+async def get_capa(
+    capa_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene una acción correctiva por ID"""
+    capa = await db.capas.find_one({"id": capa_id}, {"_id": 0})
+    if not capa:
+        raise HTTPException(status_code=404, detail="CAPA no encontrada")
+    return capa
+
+@api_router.put("/capas/{capa_id}", response_model=CAPAResponse)
+async def update_capa(
+    capa_id: str,
+    update_data: CAPAUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Actualiza una acción correctiva"""
+    update_dict = {}
+    for k, v in update_data.model_dump().items():
+        if v is not None:
+            if isinstance(v, Enum):
+                update_dict[k] = v.value
+            elif isinstance(v, BaseModel):
+                update_dict[k] = v.model_dump()
+            else:
+                update_dict[k] = v
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.capas.update_one({"id": capa_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="CAPA no encontrada")
+    
+    updated_capa = await db.capas.find_one({"id": capa_id}, {"_id": 0})
+    return updated_capa
+
+@api_router.post("/capas/{capa_id}/close", response_model=CAPAResponse)
+async def close_capa(
+    capa_id: str,
+    verificacion: str = Query(..., description="Verificación de eficacia"),
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Cierra una acción correctiva"""
+    now = datetime.now(timezone.utc).isoformat()
+    result = await db.capas.update_one(
+        {"id": capa_id},
+        {"$set": {
+            "status": CAPAStatus.CERRADO.value,
+            "ciclo_phva": PHVACycle.ACTUAR.value,
+            "fecha_cierre": now,
+            "verificacion_eficacia": verificacion,
+            "updated_at": now
+        }}
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="CAPA no encontrada")
+    
+    updated_capa = await db.capas.find_one({"id": capa_id}, {"_id": 0})
+    return updated_capa
+
+@api_router.delete("/capas/{capa_id}")
+async def delete_capa(
+    capa_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina una acción correctiva (solo Admin)"""
+    result = await db.capas.delete_one({"id": capa_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="CAPA no encontrada")
+    return {"message": "CAPA eliminada correctamente"}
+
+# =============================================================================
+# RUTAS DE GESTIÓN DE RIESGOS
+# =============================================================================
+
+@api_router.get("/risks", response_model=List[RiskResponse])
+async def get_risks(
+    tipo: Optional[RiskType] = None,
+    nivel: Optional[RiskLevel] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todos los riesgos y oportunidades"""
+    query = {}
+    if tipo:
+        query["tipo"] = tipo.value
+    if nivel:
+        query["nivel"] = nivel.value
+    
+    risks = await db.risks.find(query, {"_id": 0}).to_list(1000)
+    return risks
+
+@api_router.post("/risks", response_model=RiskResponse)
+async def create_risk(
+    risk_data: RiskCreate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Crea un nuevo riesgo u oportunidad (solo Admin/Auditor)"""
+    # Generar código
+    count = await db.risks.count_documents({})
+    prefix = "RIE" if risk_data.tipo == RiskType.RIESGO else "OPO"
+    codigo = generate_code(prefix, count + 1)
+    
+    # Calcular valor y nivel de riesgo
+    valor_riesgo = risk_data.probabilidad * risk_data.impacto
+    nivel = calculate_risk_level(valor_riesgo)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    risk_dict = {
+        "id": str(uuid.uuid4()),
+        "codigo": codigo,
+        "titulo": risk_data.titulo,
+        "descripcion": risk_data.descripcion,
+        "tipo": risk_data.tipo.value,
+        "proceso": risk_data.proceso,
+        "probabilidad": risk_data.probabilidad,
+        "impacto": risk_data.impacto,
+        "valor_riesgo": valor_riesgo,
+        "nivel": nivel.value,
+        "controles_existentes": risk_data.controles_existentes,
+        "acciones_mitigacion": None,
+        "responsable_id": None,
+        "fecha_revision": None,
+        "activo": True,
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.risks.insert_one(risk_dict)
+    return risk_dict
+
+@api_router.get("/risks/{risk_id}", response_model=RiskResponse)
+async def get_risk(
+    risk_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene un riesgo por ID"""
+    risk = await db.risks.find_one({"id": risk_id}, {"_id": 0})
+    if not risk:
+        raise HTTPException(status_code=404, detail="Riesgo no encontrado")
+    return risk
+
+@api_router.put("/risks/{risk_id}", response_model=RiskResponse)
+async def update_risk(
+    risk_id: str,
+    update_data: RiskUpdate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Actualiza un riesgo (solo Admin/Auditor)"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    
+    # Recalcular nivel si cambian probabilidad o impacto
+    if "probabilidad" in update_dict or "impacto" in update_dict:
+        risk = await db.risks.find_one({"id": risk_id}, {"_id": 0})
+        if risk:
+            prob = update_dict.get("probabilidad", risk["probabilidad"])
+            imp = update_dict.get("impacto", risk["impacto"])
+            valor = prob * imp
+            update_dict["valor_riesgo"] = valor
+            update_dict["nivel"] = calculate_risk_level(valor).value
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.risks.update_one({"id": risk_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Riesgo no encontrado")
+    
+    updated_risk = await db.risks.find_one({"id": risk_id}, {"_id": 0})
+    return updated_risk
+
+@api_router.delete("/risks/{risk_id}")
+async def delete_risk(
+    risk_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina un riesgo (solo Admin)"""
+    result = await db.risks.delete_one({"id": risk_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Riesgo no encontrado")
+    return {"message": "Riesgo eliminado correctamente"}
+
+# =============================================================================
+# RUTAS DE AUDITORÍAS
+# =============================================================================
+
+@api_router.get("/audits", response_model=List[AuditResponse])
+async def get_audits(
+    status: Optional[AuditStatus] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todas las auditorías"""
+    query = {}
+    if status:
+        query["status"] = status.value
+    
+    audits = await db.audits.find(query, {"_id": 0}).to_list(1000)
+    return audits
+
+@api_router.post("/audits", response_model=AuditResponse)
+async def create_audit(
+    audit_data: AuditCreate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Crea una nueva auditoría (solo Admin/Auditor)"""
+    # Generar número
+    count = await db.audits.count_documents({})
+    numero = generate_code("AUD", count + 1)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    audit_dict = {
+        "id": str(uuid.uuid4()),
+        "numero": numero,
+        "titulo": audit_data.titulo,
+        "tipo": audit_data.tipo,
+        "proceso_auditado": audit_data.proceso_auditado,
+        "fecha_programada": audit_data.fecha_programada,
+        "auditor_lider_id": audit_data.auditor_lider_id,
+        "equipo_auditor": audit_data.equipo_auditor,
+        "objetivo": audit_data.objetivo,
+        "alcance": audit_data.alcance,
+        "status": AuditStatus.PROGRAMADA.value,
+        "fecha_inicio": None,
+        "fecha_fin": None,
+        "hallazgos": [],
+        "conclusion": None,
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.audits.insert_one(audit_dict)
+    return audit_dict
+
+@api_router.get("/audits/{audit_id}", response_model=AuditResponse)
+async def get_audit(
+    audit_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene una auditoría por ID"""
+    audit = await db.audits.find_one({"id": audit_id}, {"_id": 0})
+    if not audit:
+        raise HTTPException(status_code=404, detail="Auditoría no encontrada")
+    return audit
+
+@api_router.put("/audits/{audit_id}", response_model=AuditResponse)
+async def update_audit(
+    audit_id: str,
+    update_data: AuditUpdate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Actualiza una auditoría (solo Admin/Auditor)"""
+    update_dict = {}
+    for k, v in update_data.model_dump().items():
+        if v is not None:
+            if isinstance(v, Enum):
+                update_dict[k] = v.value
+            elif isinstance(v, list) and len(v) > 0 and isinstance(v[0], BaseModel):
+                update_dict[k] = [item.model_dump() for item in v]
+            else:
+                update_dict[k] = v
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.audits.update_one({"id": audit_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Auditoría no encontrada")
+    
+    updated_audit = await db.audits.find_one({"id": audit_id}, {"_id": 0})
+    return updated_audit
+
+@api_router.post("/audits/{audit_id}/findings")
+async def add_finding(
+    audit_id: str,
+    finding: AuditFinding,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR]))
+):
+    """Agrega un hallazgo a una auditoría"""
+    finding_dict = finding.model_dump()
+    result = await db.audits.update_one(
+        {"id": audit_id},
+        {
+            "$push": {"hallazgos": finding_dict},
+            "$set": {"updated_at": datetime.now(timezone.utc).isoformat()}
+        }
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Auditoría no encontrada")
+    
+    return {"message": "Hallazgo agregado correctamente", "finding": finding_dict}
+
+@api_router.delete("/audits/{audit_id}")
+async def delete_audit(
+    audit_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina una auditoría (solo Admin)"""
+    result = await db.audits.delete_one({"id": audit_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Auditoría no encontrada")
+    return {"message": "Auditoría eliminada correctamente"}
+
+# =============================================================================
+# DASHBOARD Y KPIs
+# =============================================================================
+
+@api_router.get("/dashboard/kpis", response_model=DashboardKPIs)
+async def get_dashboard_kpis(current_user: dict = Depends(get_current_user)):
+    """Obtiene los KPIs para el dashboard"""
+    
+    # Conteos de documentos
+    total_documentos = await db.documents.count_documents({})
+    docs_por_estado = {}
+    for status in DocumentStatus:
+        count = await db.documents.count_documents({"status": status.value})
+        docs_por_estado[status.value] = count
+    
+    # Conteos de CAPAs
+    total_capas = await db.capas.count_documents({})
+    capas_por_estado = {}
+    for status in CAPAStatus:
+        count = await db.capas.count_documents({"status": status.value})
+        capas_por_estado[status.value] = count
+    
+    capas_por_tipo = {}
+    for tipo in CAPAType:
+        count = await db.capas.count_documents({"tipo": tipo.value})
+        capas_por_tipo[tipo.value] = count
+    
+    # Conteos de riesgos
+    total_riesgos = await db.risks.count_documents({"activo": True})
+    riesgos_por_nivel = {}
+    for nivel in RiskLevel:
+        count = await db.risks.count_documents({"nivel": nivel.value, "activo": True})
+        riesgos_por_nivel[nivel.value] = count
+    
+    # Conteos de auditorías
+    total_auditorias = await db.audits.count_documents({})
+    auditorias_por_estado = {}
+    for status in AuditStatus:
+        count = await db.audits.count_documents({"status": status.value})
+        auditorias_por_estado[status.value] = count
+    
+    # Tendencias (últimos 6 meses simulados)
+    tendencia_capas = [
+        {"mes": "Ago", "abiertas": 5, "cerradas": 3},
+        {"mes": "Sep", "abiertas": 8, "cerradas": 6},
+        {"mes": "Oct", "abiertas": 4, "cerradas": 7},
+        {"mes": "Nov", "abiertas": 6, "cerradas": 5},
+        {"mes": "Dic", "abiertas": 3, "cerradas": 4},
+        {"mes": "Ene", "abiertas": total_capas, "cerradas": capas_por_estado.get("cerrado", 0)}
+    ]
+    
+    tendencia_riesgos = [
+        {"mes": "Ago", "altos": 2, "medios": 5, "bajos": 8},
+        {"mes": "Sep", "altos": 3, "medios": 4, "bajos": 10},
+        {"mes": "Oct", "altos": 2, "medios": 6, "bajos": 9},
+        {"mes": "Nov", "altos": 4, "medios": 5, "bajos": 7},
+        {"mes": "Dic", "altos": 3, "medios": 7, "bajos": 8},
+        {"mes": "Ene", "altos": riesgos_por_nivel.get("alto", 0) + riesgos_por_nivel.get("critico", 0), 
+         "medios": riesgos_por_nivel.get("medio", 0), 
+         "bajos": riesgos_por_nivel.get("bajo", 0)}
+    ]
+    
+    return {
+        "total_documentos": total_documentos,
+        "documentos_por_estado": docs_por_estado,
+        "total_capas": total_capas,
+        "capas_por_estado": capas_por_estado,
+        "capas_por_tipo": capas_por_tipo,
+        "total_riesgos": total_riesgos,
+        "riesgos_por_nivel": riesgos_por_nivel,
+        "total_auditorias": total_auditorias,
+        "auditorias_por_estado": auditorias_por_estado,
+        "tendencia_capas": tendencia_capas,
+        "tendencia_riesgos": tendencia_riesgos
+    }
+
+# =============================================================================
+# RUTA RAÍZ
+# =============================================================================
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "QualityWeb360 API - Sistema de Gestión de Calidad", "version": "1.0.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/health")
+async def health_check():
+    return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -77,12 +1148,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+@app.on_event("startup")
+async def startup_event():
+    """Crea índices en MongoDB al iniciar"""
+    await db.users.create_index("email", unique=True)
+    await db.documents.create_index("codigo", unique=True)
+    await db.capas.create_index("numero", unique=True)
+    await db.risks.create_index("codigo", unique=True)
+    await db.audits.create_index("numero", unique=True)
+    logger.info("QualityWeb360 API iniciada correctamente")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
