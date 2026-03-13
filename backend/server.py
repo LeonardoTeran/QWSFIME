@@ -1320,6 +1320,638 @@ async def get_dashboard_kpis(current_user: dict = Depends(get_current_user)):
     }
 
 # =============================================================================
+# RH: REQUISICIONES DE PERSONAL
+# =============================================================================
+
+@api_router.get("/requisitions", response_model=List[RequisitionResponse])
+async def get_requisitions(
+    status: Optional[RequisitionStatus] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todas las requisiciones de personal"""
+    query = {}
+    if status:
+        query["status"] = status.value
+    
+    requisitions = await db.requisitions.find(query, {"_id": 0}).to_list(1000)
+    return requisitions
+
+@api_router.post("/requisitions", response_model=RequisitionResponse)
+async def create_requisition(
+    req_data: RequisitionCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Crea una nueva requisición de personal"""
+    count = await db.requisitions.count_documents({})
+    numero = generate_code("REQ", count + 1)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    req_dict = {
+        "id": str(uuid.uuid4()),
+        "numero": numero,
+        "puesto": req_data.puesto,
+        "departamento": req_data.departamento,
+        "cantidad": req_data.cantidad,
+        "tipo_contrato": req_data.tipo_contrato,
+        "justificacion": req_data.justificacion,
+        "perfil_requerido": req_data.perfil_requerido,
+        "salario_estimado": req_data.salario_estimado,
+        "fecha_requerida": req_data.fecha_requerida,
+        "status": RequisitionStatus.PENDIENTE.value,
+        "solicitante_id": current_user["id"],
+        "aprobador_id": None,
+        "fecha_aprobacion": None,
+        "comentarios": None,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.requisitions.insert_one(req_dict)
+    return req_dict
+
+@api_router.get("/requisitions/{req_id}", response_model=RequisitionResponse)
+async def get_requisition(
+    req_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene una requisición por ID"""
+    req = await db.requisitions.find_one({"id": req_id}, {"_id": 0})
+    if not req:
+        raise HTTPException(status_code=404, detail="Requisición no encontrada")
+    return req
+
+@api_router.put("/requisitions/{req_id}", response_model=RequisitionResponse)
+async def update_requisition(
+    req_id: str,
+    update_data: RequisitionUpdate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.RH]))
+):
+    """Actualiza una requisición (Admin/RH)"""
+    update_dict = {k: v.value if isinstance(v, Enum) else v for k, v in update_data.model_dump().items() if v is not None}
+    
+    if update_dict.get("status") == "aprobada":
+        update_dict["aprobador_id"] = current_user["id"]
+        update_dict["fecha_aprobacion"] = datetime.now(timezone.utc).isoformat()
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.requisitions.update_one({"id": req_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Requisición no encontrada")
+    
+    updated = await db.requisitions.find_one({"id": req_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/requisitions/{req_id}")
+async def delete_requisition(
+    req_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina una requisición (solo Admin)"""
+    result = await db.requisitions.delete_one({"id": req_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Requisición no encontrada")
+    return {"message": "Requisición eliminada correctamente"}
+
+# =============================================================================
+# RH: EVALUACIONES DE DESEMPEÑO 360°
+# =============================================================================
+
+@api_router.get("/evaluations", response_model=List[EvaluationResponse])
+async def get_evaluations(
+    empleado_id: Optional[str] = None,
+    status: Optional[EvaluationStatus] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todas las evaluaciones de desempeño"""
+    query = {}
+    if empleado_id:
+        query["empleado_id"] = empleado_id
+    if status:
+        query["status"] = status.value
+    
+    evaluations = await db.evaluations.find(query, {"_id": 0}).to_list(1000)
+    return evaluations
+
+@api_router.post("/evaluations", response_model=EvaluationResponse)
+async def create_evaluation(
+    eval_data: EvaluationCreate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.RH]))
+):
+    """Crea una nueva evaluación de desempeño"""
+    count = await db.evaluations.count_documents({})
+    numero = generate_code("EVA", count + 1)
+    
+    # Criterios por defecto si no se proporcionan
+    criterios = eval_data.criterios if eval_data.criterios else [
+        {"criterio": "Calidad del trabajo", "peso": 1.0, "calificacion": None, "comentario": None},
+        {"criterio": "Productividad", "peso": 1.0, "calificacion": None, "comentario": None},
+        {"criterio": "Trabajo en equipo", "peso": 1.0, "calificacion": None, "comentario": None},
+        {"criterio": "Comunicación", "peso": 1.0, "calificacion": None, "comentario": None},
+        {"criterio": "Iniciativa", "peso": 1.0, "calificacion": None, "comentario": None},
+        {"criterio": "Puntualidad", "peso": 1.0, "calificacion": None, "comentario": None},
+    ]
+    
+    now = datetime.now(timezone.utc).isoformat()
+    eval_dict = {
+        "id": str(uuid.uuid4()),
+        "numero": numero,
+        "empleado_id": eval_data.empleado_id,
+        "periodo": eval_data.periodo,
+        "tipo": eval_data.tipo.value,
+        "criterios": [c.model_dump() if isinstance(c, BaseModel) else c for c in criterios],
+        "status": EvaluationStatus.PENDIENTE.value,
+        "evaluador_id": current_user["id"],
+        "puntuacion_total": None,
+        "fortalezas": None,
+        "areas_mejora": None,
+        "plan_desarrollo": None,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.evaluations.insert_one(eval_dict)
+    return eval_dict
+
+@api_router.get("/evaluations/{eval_id}", response_model=EvaluationResponse)
+async def get_evaluation(
+    eval_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene una evaluación por ID"""
+    evaluation = await db.evaluations.find_one({"id": eval_id}, {"_id": 0})
+    if not evaluation:
+        raise HTTPException(status_code=404, detail="Evaluación no encontrada")
+    return evaluation
+
+@api_router.put("/evaluations/{eval_id}", response_model=EvaluationResponse)
+async def update_evaluation(
+    eval_id: str,
+    update_data: EvaluationUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Actualiza una evaluación"""
+    update_dict = {}
+    for k, v in update_data.model_dump().items():
+        if v is not None:
+            if isinstance(v, Enum):
+                update_dict[k] = v.value
+            elif isinstance(v, list):
+                update_dict[k] = [item.model_dump() if isinstance(item, BaseModel) else item for item in v]
+            else:
+                update_dict[k] = v
+    
+    # Calcular puntuación total si hay criterios
+    if "criterios" in update_dict:
+        criterios = update_dict["criterios"]
+        calificaciones = [c["calificacion"] for c in criterios if c.get("calificacion")]
+        if calificaciones:
+            total_peso = sum(c.get("peso", 1) for c in criterios if c.get("calificacion"))
+            puntuacion = sum(c["calificacion"] * c.get("peso", 1) for c in criterios if c.get("calificacion"))
+            update_dict["puntuacion_total"] = round(puntuacion / total_peso, 2) if total_peso > 0 else None
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.evaluations.update_one({"id": eval_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Evaluación no encontrada")
+    
+    updated = await db.evaluations.find_one({"id": eval_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/evaluations/{eval_id}")
+async def delete_evaluation(
+    eval_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.RH]))
+):
+    """Elimina una evaluación"""
+    result = await db.evaluations.delete_one({"id": eval_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Evaluación no encontrada")
+    return {"message": "Evaluación eliminada correctamente"}
+
+# =============================================================================
+# OPERACIONES: QUEJAS DE CLIENTES
+# =============================================================================
+
+@api_router.get("/complaints", response_model=List[ComplaintResponse])
+async def get_complaints(
+    status: Optional[ComplaintStatus] = None,
+    prioridad: Optional[ComplaintPriority] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todas las quejas de clientes"""
+    query = {}
+    if status:
+        query["status"] = status.value
+    if prioridad:
+        query["prioridad"] = prioridad.value
+    
+    complaints = await db.complaints.find(query, {"_id": 0}).to_list(1000)
+    return complaints
+
+@api_router.post("/complaints", response_model=ComplaintResponse)
+async def create_complaint(
+    complaint_data: ComplaintCreate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Registra una nueva queja de cliente"""
+    count = await db.complaints.count_documents({})
+    numero = generate_code("QUE", count + 1)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    complaint_dict = {
+        "id": str(uuid.uuid4()),
+        "numero": numero,
+        "cliente": complaint_data.cliente,
+        "contacto": complaint_data.contacto,
+        "producto_servicio": complaint_data.producto_servicio,
+        "descripcion": complaint_data.descripcion,
+        "prioridad": complaint_data.prioridad.value,
+        "fecha_incidente": complaint_data.fecha_incidente,
+        "status": ComplaintStatus.RECIBIDA.value,
+        "responsable_id": None,
+        "capa_id": None,
+        "accion_inmediata": None,
+        "causa_raiz": None,
+        "solucion": None,
+        "fecha_resolucion": None,
+        "satisfaccion_cliente": None,
+        "created_by": current_user["id"],
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.complaints.insert_one(complaint_dict)
+    return complaint_dict
+
+@api_router.get("/complaints/{complaint_id}", response_model=ComplaintResponse)
+async def get_complaint(
+    complaint_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene una queja por ID"""
+    complaint = await db.complaints.find_one({"id": complaint_id}, {"_id": 0})
+    if not complaint:
+        raise HTTPException(status_code=404, detail="Queja no encontrada")
+    return complaint
+
+@api_router.put("/complaints/{complaint_id}", response_model=ComplaintResponse)
+async def update_complaint(
+    complaint_id: str,
+    update_data: ComplaintUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Actualiza una queja"""
+    update_dict = {k: v.value if isinstance(v, Enum) else v for k, v in update_data.model_dump().items() if v is not None}
+    
+    if update_dict.get("status") == "resuelta":
+        update_dict["fecha_resolucion"] = datetime.now(timezone.utc).isoformat()
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.complaints.update_one({"id": complaint_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Queja no encontrada")
+    
+    updated = await db.complaints.find_one({"id": complaint_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/complaints/{complaint_id}")
+async def delete_complaint(
+    complaint_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina una queja"""
+    result = await db.complaints.delete_one({"id": complaint_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Queja no encontrada")
+    return {"message": "Queja eliminada correctamente"}
+
+# =============================================================================
+# OPERACIONES: PROVEEDORES Y EVALUACIONES
+# =============================================================================
+
+@api_router.get("/suppliers", response_model=List[SupplierResponse])
+async def get_suppliers(
+    categoria: Optional[str] = None,
+    rating: Optional[SupplierRating] = None,
+    current_user: dict = Depends(get_current_user)
+):
+    """Lista todos los proveedores"""
+    query = {"activo": True}
+    if categoria:
+        query["categoria"] = categoria
+    if rating:
+        query["rating"] = rating.value
+    
+    suppliers = await db.suppliers.find(query, {"_id": 0}).to_list(1000)
+    return suppliers
+
+@api_router.post("/suppliers", response_model=SupplierResponse)
+async def create_supplier(
+    supplier_data: SupplierCreate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.USUARIO]))
+):
+    """Registra un nuevo proveedor"""
+    count = await db.suppliers.count_documents({})
+    codigo = generate_code("PRV", count + 1)
+    
+    now = datetime.now(timezone.utc).isoformat()
+    supplier_dict = {
+        "id": str(uuid.uuid4()),
+        "codigo": codigo,
+        "nombre": supplier_data.nombre,
+        "rfc": supplier_data.rfc,
+        "contacto": supplier_data.contacto,
+        "email": supplier_data.email,
+        "telefono": supplier_data.telefono,
+        "categoria": supplier_data.categoria,
+        "productos_servicios": supplier_data.productos_servicios,
+        "calificacion_actual": None,
+        "rating": None,
+        "ultima_evaluacion": None,
+        "activo": True,
+        "created_at": now,
+        "updated_at": now
+    }
+    
+    await db.suppliers.insert_one(supplier_dict)
+    return supplier_dict
+
+@api_router.get("/suppliers/{supplier_id}", response_model=SupplierResponse)
+async def get_supplier(
+    supplier_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene un proveedor por ID"""
+    supplier = await db.suppliers.find_one({"id": supplier_id}, {"_id": 0})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    return supplier
+
+@api_router.put("/suppliers/{supplier_id}", response_model=SupplierResponse)
+async def update_supplier(
+    supplier_id: str,
+    update_data: SupplierUpdate,
+    current_user: dict = Depends(get_current_user)
+):
+    """Actualiza un proveedor"""
+    update_dict = {k: v for k, v in update_data.model_dump().items() if v is not None}
+    
+    if update_dict:
+        update_dict["updated_at"] = datetime.now(timezone.utc).isoformat()
+        result = await db.suppliers.update_one({"id": supplier_id}, {"$set": update_dict})
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    
+    updated = await db.suppliers.find_one({"id": supplier_id}, {"_id": 0})
+    return updated
+
+@api_router.delete("/suppliers/{supplier_id}")
+async def delete_supplier(
+    supplier_id: str,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN]))
+):
+    """Elimina un proveedor"""
+    result = await db.suppliers.delete_one({"id": supplier_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    return {"message": "Proveedor eliminado correctamente"}
+
+@api_router.post("/suppliers/{supplier_id}/evaluate", response_model=SupplierEvaluationResponse)
+async def evaluate_supplier(
+    supplier_id: str,
+    eval_data: SupplierEvaluationCreate,
+    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.AUDITOR, UserRole.USUARIO]))
+):
+    """Evalúa un proveedor"""
+    supplier = await db.suppliers.find_one({"id": supplier_id}, {"_id": 0})
+    if not supplier:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    
+    # Criterios por defecto si no se proporcionan
+    criterios = eval_data.criterios if eval_data.criterios else [
+        {"criterio": "Calidad del producto/servicio", "peso": 2.0, "calificacion": None, "evidencia": None},
+        {"criterio": "Tiempo de entrega", "peso": 1.5, "calificacion": None, "evidencia": None},
+        {"criterio": "Precio competitivo", "peso": 1.0, "calificacion": None, "evidencia": None},
+        {"criterio": "Servicio post-venta", "peso": 1.0, "calificacion": None, "evidencia": None},
+        {"criterio": "Documentación", "peso": 0.5, "calificacion": None, "evidencia": None},
+    ]
+    
+    # Calcular puntuación
+    criterios_list = [c.model_dump() if isinstance(c, BaseModel) else c for c in criterios]
+    calificaciones = [c["calificacion"] for c in criterios_list if c.get("calificacion")]
+    
+    if not calificaciones:
+        raise HTTPException(status_code=400, detail="Debe proporcionar al menos una calificación")
+    
+    total_peso = sum(c.get("peso", 1) for c in criterios_list if c.get("calificacion"))
+    puntuacion = sum(c["calificacion"] * c.get("peso", 1) for c in criterios_list if c.get("calificacion"))
+    puntuacion_total = round(puntuacion / total_peso, 2) if total_peso > 0 else 0
+    
+    # Determinar rating
+    if puntuacion_total >= 4.5:
+        rating = SupplierRating.A
+    elif puntuacion_total >= 3.5:
+        rating = SupplierRating.B
+    elif puntuacion_total >= 2.5:
+        rating = SupplierRating.C
+    else:
+        rating = SupplierRating.D
+    
+    now = datetime.now(timezone.utc).isoformat()
+    eval_dict = {
+        "id": str(uuid.uuid4()),
+        "proveedor_id": supplier_id,
+        "periodo": eval_data.periodo,
+        "criterios": criterios_list,
+        "puntuacion_total": puntuacion_total,
+        "rating": rating.value,
+        "observaciones": None,
+        "evaluador_id": current_user["id"],
+        "created_at": now
+    }
+    
+    await db.supplier_evaluations.insert_one(eval_dict)
+    
+    # Actualizar proveedor con última evaluación
+    await db.suppliers.update_one(
+        {"id": supplier_id},
+        {"$set": {
+            "calificacion_actual": puntuacion_total,
+            "rating": rating.value,
+            "ultima_evaluacion": now,
+            "updated_at": now
+        }}
+    )
+    
+    return eval_dict
+
+@api_router.get("/suppliers/{supplier_id}/evaluations")
+async def get_supplier_evaluations(
+    supplier_id: str,
+    current_user: dict = Depends(get_current_user)
+):
+    """Obtiene el historial de evaluaciones de un proveedor"""
+    evaluations = await db.supplier_evaluations.find(
+        {"proveedor_id": supplier_id}, 
+        {"_id": 0}
+    ).to_list(100)
+    return evaluations
+
+# =============================================================================
+# EXPORTACIÓN A EXCEL
+# =============================================================================
+
+@api_router.get("/export/documents")
+async def export_documents_excel(current_user: dict = Depends(get_current_user)):
+    """Exporta documentos a Excel"""
+    from openpyxl import Workbook
+    
+    documents = await db.documents.find({}, {"_id": 0}).to_list(1000)
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Documentos"
+    
+    # Headers
+    headers = ["Código", "Título", "Tipo", "Versión", "Estado", "Departamento", "Proceso", "Fecha Creación"]
+    ws.append(headers)
+    
+    # Data
+    for doc in documents:
+        ws.append([
+            doc.get("codigo", ""),
+            doc.get("titulo", ""),
+            doc.get("tipo", ""),
+            doc.get("version", ""),
+            doc.get("status", ""),
+            doc.get("departamento", ""),
+            doc.get("proceso", ""),
+            doc.get("created_at", "")[:10] if doc.get("created_at") else ""
+        ])
+    
+    # Save to buffer
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=documentos.xlsx"}
+    )
+
+@api_router.get("/export/capas")
+async def export_capas_excel(current_user: dict = Depends(get_current_user)):
+    """Exporta CAPAs a Excel"""
+    from openpyxl import Workbook
+    
+    capas = await db.capas.find({}, {"_id": 0}).to_list(1000)
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Acciones Correctivas"
+    
+    headers = ["Número", "Título", "Tipo", "Estado", "Ciclo PHVA", "Origen", "Área Afectada", "Fecha Creación"]
+    ws.append(headers)
+    
+    for capa in capas:
+        ws.append([
+            capa.get("numero", ""),
+            capa.get("titulo", ""),
+            capa.get("tipo", ""),
+            capa.get("status", ""),
+            capa.get("ciclo_phva", ""),
+            capa.get("origen", ""),
+            capa.get("area_afectada", ""),
+            capa.get("created_at", "")[:10] if capa.get("created_at") else ""
+        ])
+    
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=capas.xlsx"}
+    )
+
+@api_router.get("/export/risks")
+async def export_risks_excel(current_user: dict = Depends(get_current_user)):
+    """Exporta riesgos a Excel"""
+    from openpyxl import Workbook
+    
+    risks = await db.risks.find({}, {"_id": 0}).to_list(1000)
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Riesgos"
+    
+    headers = ["Código", "Título", "Tipo", "Proceso", "Probabilidad", "Impacto", "Valor", "Nivel", "Controles"]
+    ws.append(headers)
+    
+    for risk in risks:
+        ws.append([
+            risk.get("codigo", ""),
+            risk.get("titulo", ""),
+            risk.get("tipo", ""),
+            risk.get("proceso", ""),
+            risk.get("probabilidad", ""),
+            risk.get("impacto", ""),
+            risk.get("valor_riesgo", ""),
+            risk.get("nivel", ""),
+            risk.get("controles_existentes", "")
+        ])
+    
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=riesgos.xlsx"}
+    )
+
+@api_router.get("/export/complaints")
+async def export_complaints_excel(current_user: dict = Depends(get_current_user)):
+    """Exporta quejas a Excel"""
+    from openpyxl import Workbook
+    
+    complaints = await db.complaints.find({}, {"_id": 0}).to_list(1000)
+    
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Quejas de Clientes"
+    
+    headers = ["Número", "Cliente", "Producto/Servicio", "Descripción", "Prioridad", "Estado", "Fecha Incidente"]
+    ws.append(headers)
+    
+    for complaint in complaints:
+        ws.append([
+            complaint.get("numero", ""),
+            complaint.get("cliente", ""),
+            complaint.get("producto_servicio", ""),
+            complaint.get("descripcion", ""),
+            complaint.get("prioridad", ""),
+            complaint.get("status", ""),
+            complaint.get("fecha_incidente", "")
+        ])
+    
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+    
+    return StreamingResponse(
+        buffer,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=quejas.xlsx"}
+    )
+
+# =============================================================================
 # RUTA RAÍZ
 # =============================================================================
 
