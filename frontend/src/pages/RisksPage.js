@@ -136,6 +136,34 @@ const RisksPage = () => {
     }
   };
 
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    if (!selectedRisk) return;
+    
+    try {
+      await axios.put(`${API}/risks/${selectedRisk.id}`, editFormData);
+      toast.success('Riesgo actualizado exitosamente');
+      setShowEditModal(false);
+      fetchRisks();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar riesgo');
+    }
+  };
+
+  const openEditModal = (risk) => {
+    setSelectedRisk(risk);
+    setEditFormData({
+      titulo: risk.titulo,
+      descripcion: risk.descripcion,
+      proceso: risk.proceso,
+      probabilidad: risk.probabilidad,
+      impacto: risk.impacto,
+      controles_existentes: risk.controles_existentes || '',
+      acciones_mitigacion: risk.acciones_mitigacion || ''
+    });
+    setShowEditModal(true);
+  };
+
   const resetForm = () => {
     setFormData({
       titulo: '',
