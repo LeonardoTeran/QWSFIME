@@ -638,6 +638,55 @@ const DocumentsPage = () => {
                   )}
                 </div>
               </div>
+
+              {/* Sección de Archivo Adjunto */}
+              <div className="pt-4 border-t">
+                <Label className="text-slate-500 mb-2 block">Archivo Adjunto</Label>
+                {selectedDoc.archivo_url ? (
+                  <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <FileText size={20} className="text-blue-600" />
+                      <span className="text-sm font-medium">{selectedDoc.archivo_nombre}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDownloadFile(selectedDoc)}
+                        data-testid="download-file-btn"
+                      >
+                        <Download size={14} className="mr-1" />
+                        Descargar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-red-600 hover:text-red-700"
+                        onClick={() => handleDeleteFile(selectedDoc)}
+                        data-testid="delete-file-btn"
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                    <span className="text-sm text-slate-500">Sin archivo adjunto</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setShowViewModal(false);
+                        openUploadModal(selectedDoc);
+                      }}
+                      data-testid="upload-file-from-view-btn"
+                    >
+                      <Upload size={14} className="mr-1" />
+                      Subir Archivo
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </DialogContent>
