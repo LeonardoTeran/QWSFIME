@@ -125,6 +125,32 @@ const DocumentsPage = () => {
     }
   };
 
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    if (!selectedDoc) return;
+    
+    try {
+      await axios.put(`${API}/documents/${selectedDoc.id}`, editFormData);
+      toast.success('Documento actualizado exitosamente');
+      setShowEditModal(false);
+      fetchDocuments();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar documento');
+    }
+  };
+
+  const openEditModal = (doc) => {
+    setSelectedDoc(doc);
+    setEditFormData({
+      titulo: doc.titulo,
+      descripcion: doc.descripcion || '',
+      departamento: doc.departamento || '',
+      proceso: doc.proceso || '',
+      status: doc.status
+    });
+    setShowEditModal(true);
+  };
+
   const handleApprove = async (docId) => {
     try {
       await axios.post(`${API}/documents/${docId}/approve`);
