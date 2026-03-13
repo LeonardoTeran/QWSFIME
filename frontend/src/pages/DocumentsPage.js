@@ -533,6 +533,89 @@ const DocumentsPage = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Edit Document Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Editar Documento</DialogTitle>
+            <DialogDescription>
+              Modifique los datos del documento {selectedDoc?.codigo}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEdit}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-titulo">Título *</Label>
+                <Input
+                  id="edit-titulo"
+                  value={editFormData.titulo}
+                  onChange={(e) => setEditFormData({...editFormData, titulo: e.target.value})}
+                  required
+                  data-testid="edit-doc-titulo"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-descripcion">Descripción</Label>
+                <Input
+                  id="edit-descripcion"
+                  value={editFormData.descripcion}
+                  onChange={(e) => setEditFormData({...editFormData, descripcion: e.target.value})}
+                  data-testid="edit-doc-descripcion"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-departamento">Departamento</Label>
+                  <Input
+                    id="edit-departamento"
+                    value={editFormData.departamento}
+                    onChange={(e) => setEditFormData({...editFormData, departamento: e.target.value})}
+                    data-testid="edit-doc-departamento"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-proceso">Proceso</Label>
+                  <Input
+                    id="edit-proceso"
+                    value={editFormData.proceso}
+                    onChange={(e) => setEditFormData({...editFormData, proceso: e.target.value})}
+                    data-testid="edit-doc-proceso"
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-status">Estado</Label>
+                <Select 
+                  value={editFormData.status} 
+                  onValueChange={(value) => setEditFormData({...editFormData, status: value})}
+                >
+                  <SelectTrigger data-testid="edit-doc-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="borrador">Borrador</SelectItem>
+                    <SelectItem value="en_revision">En Revisión</SelectItem>
+                    <SelectItem value="aprobado">Aprobado</SelectItem>
+                    <SelectItem value="obsoleto">Obsoleto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-doc">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
