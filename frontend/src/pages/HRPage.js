@@ -344,6 +344,15 @@ const HRPage = () => {
                         <TableCell>{getStatusBadge(req.status)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditReqModal(req)}
+                              className="text-blue-600 hover:text-blue-700"
+                              data-testid={`edit-req-${req.id}`}
+                            >
+                              <Edit size={16} />
+                            </Button>
                             {req.status === 'pendiente' && hasRole(['admin', 'rh']) && (
                               <>
                                 <Button
