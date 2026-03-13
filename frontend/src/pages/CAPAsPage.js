@@ -414,6 +414,15 @@ const CAPAsPage = () => {
                         >
                           <Eye size={16} />
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(capa)}
+                          className="text-blue-600 hover:text-blue-700"
+                          data-testid={`edit-capa-${capa.id}`}
+                        >
+                          <Edit size={16} />
+                        </Button>
                         {hasRole(['admin']) && (
                           <Button
                             variant="ghost"
