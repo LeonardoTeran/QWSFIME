@@ -17,7 +17,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Award,
-  Menu
+  Menu,
+  Briefcase,
+  Building
 } from 'lucide-react';
 
 const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
@@ -43,6 +45,18 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
         { path: '/capas', icon: AlertTriangle, label: 'Acciones Correctivas', roles: ['admin', 'auditor', 'usuario'] },
         { path: '/riesgos', icon: Shield, label: 'Gestión de Riesgos', roles: ['admin', 'auditor'] },
         { path: '/auditorias', icon: ClipboardCheck, label: 'Auditorías', roles: ['admin', 'auditor'] },
+      ]
+    },
+    {
+      section: 'Recursos Humanos',
+      items: [
+        { path: '/rh', icon: Briefcase, label: 'RH - Requisiciones', roles: ['admin', 'rh', 'usuario'] },
+      ]
+    },
+    {
+      section: 'Operaciones',
+      items: [
+        { path: '/operaciones', icon: Building, label: 'Quejas y Proveedores', roles: ['admin', 'auditor', 'usuario'] },
       ]
     },
     {
