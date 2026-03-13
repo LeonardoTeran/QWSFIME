@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Eye,
+  Edit,
   Trash2,
   FileText,
   UserPlus,
