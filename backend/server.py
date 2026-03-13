@@ -109,6 +109,45 @@ class AuditStatus(str, Enum):
     COMPLETADA = "completada"
     CANCELADA = "cancelada"
 
+# --- RH Enums ---
+class RequisitionStatus(str, Enum):
+    PENDIENTE = "pendiente"
+    APROBADA = "aprobada"
+    EN_PROCESO = "en_proceso"
+    CUBIERTA = "cubierta"
+    CANCELADA = "cancelada"
+
+class EvaluationStatus(str, Enum):
+    PENDIENTE = "pendiente"
+    EN_PROCESO = "en_proceso"
+    COMPLETADA = "completada"
+
+class EvaluationType(str, Enum):
+    AUTOEVALUACION = "autoevaluacion"
+    JEFE_DIRECTO = "jefe_directo"
+    PARES = "pares"
+    SUBORDINADOS = "subordinados"
+
+# --- Operaciones Enums ---
+class ComplaintStatus(str, Enum):
+    RECIBIDA = "recibida"
+    EN_ANALISIS = "en_analisis"
+    EN_PROCESO = "en_proceso"
+    RESUELTA = "resuelta"
+    CERRADA = "cerrada"
+
+class ComplaintPriority(str, Enum):
+    BAJA = "baja"
+    MEDIA = "media"
+    ALTA = "alta"
+    CRITICA = "critica"
+
+class SupplierRating(str, Enum):
+    A = "A"
+    B = "B"
+    C = "C"
+    D = "D"
+
 # =============================================================================
 # MODELOS PYDANTIC - Esquemas de datos
 # =============================================================================
