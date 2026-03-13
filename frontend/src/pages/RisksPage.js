@@ -72,6 +72,7 @@ const RisksPage = () => {
   // Modal states
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [selectedRisk, setSelectedRisk] = useState(null);
   
   const [formData, setFormData] = useState({
@@ -82,6 +83,16 @@ const RisksPage = () => {
     probabilidad: 3,
     impacto: 3,
     controles_existentes: ''
+  });
+
+  const [editFormData, setEditFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    proceso: '',
+    probabilidad: 3,
+    impacto: 3,
+    controles_existentes: '',
+    acciones_mitigacion: ''
   });
 
   useEffect(() => {
