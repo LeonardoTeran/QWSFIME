@@ -774,6 +774,69 @@ const DocumentsPage = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Upload File Modal */}
+      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
+        <DialogContent className="sm:max-w-[450px]">
+          <DialogHeader>
+            <DialogTitle>Subir Archivo</DialogTitle>
+            <DialogDescription>
+              Adjunte un archivo PDF, Word, Excel o PowerPoint al documento {selectedDoc?.codigo}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="file-upload">Seleccionar Archivo</Label>
+              <Input
+                id="file-upload"
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+                onChange={handleFileSelect}
+                data-testid="file-input"
+              />
+              <p className="text-xs text-slate-500">
+                Formatos permitidos: PDF, Word, Excel, PowerPoint. Máximo 10MB.
+              </p>
+            </div>
+            
+            {selectedFile && (
+              <div className="p-3 bg-slate-50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <FileText size={20} className="text-blue-600" />
+                  <div>
+                    <p className="text-sm font-medium">{selectedFile.name}</p>
+                    <p className="text-xs text-slate-500">
+                      {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setShowUploadModal(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleUploadFile}
+              disabled={!selectedFile || uploadingFile}
+              data-testid="submit-upload"
+            >
+              {uploadingFile ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+                  Subiendo...
+                </>
+              ) : (
+                <>
+                  <Upload size={16} className="mr-2" />
+                  Subir Archivo
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
