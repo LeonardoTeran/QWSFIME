@@ -379,7 +379,7 @@ const DocumentsPage = () => {
                   <TableHead>Tipo</TableHead>
                   <TableHead>Versión</TableHead>
                   <TableHead>Estado</TableHead>
-                  <TableHead>Departamento</TableHead>
+                  <TableHead>Archivo</TableHead>
                   <TableHead className="text-right">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
@@ -395,7 +395,16 @@ const DocumentsPage = () => {
                       <span className="badge badge-info">v{doc.version}</span>
                     </TableCell>
                     <TableCell>{getStatusBadge(doc.status)}</TableCell>
-                    <TableCell>{doc.departamento || '-'}</TableCell>
+                    <TableCell>
+                      {doc.archivo_url ? (
+                        <span className="badge badge-success flex items-center gap-1 w-fit">
+                          <FileText size={12} />
+                          PDF
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 text-sm">-</span>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-1">
                         <Button
