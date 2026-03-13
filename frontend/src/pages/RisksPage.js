@@ -654,6 +654,111 @@ const RisksPage = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Edit Risk Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Editar Riesgo</DialogTitle>
+            <DialogDescription>
+              Modifique los datos del riesgo {selectedRisk?.codigo}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEdit}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-risk-titulo">Título *</Label>
+                <Input
+                  id="edit-risk-titulo"
+                  value={editFormData.titulo}
+                  onChange={(e) => setEditFormData({...editFormData, titulo: e.target.value})}
+                  required
+                  data-testid="edit-risk-titulo"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-risk-descripcion">Descripción *</Label>
+                <Textarea
+                  id="edit-risk-descripcion"
+                  value={editFormData.descripcion}
+                  onChange={(e) => setEditFormData({...editFormData, descripcion: e.target.value})}
+                  required
+                  data-testid="edit-risk-descripcion"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-risk-proceso">Proceso</Label>
+                <Input
+                  id="edit-risk-proceso"
+                  value={editFormData.proceso}
+                  onChange={(e) => setEditFormData({...editFormData, proceso: e.target.value})}
+                  data-testid="edit-risk-proceso"
+                />
+              </div>
+              
+              <div className="space-y-3">
+                <div className="flex justify-between">
+                  <Label>Probabilidad</Label>
+                  <span className="text-sm font-medium text-blue-600">{editFormData.probabilidad}</span>
+                </div>
+                <Slider
+                  value={[editFormData.probabilidad]}
+                  onValueChange={([value]) => setEditFormData({...editFormData, probabilidad: value})}
+                  min={1}
+                  max={5}
+                  step={1}
+                  data-testid="edit-slider-probabilidad"
+                />
+              </div>
+              
+              <div className="space-y-3">
+                <div className="flex justify-between">
+                  <Label>Impacto</Label>
+                  <span className="text-sm font-medium text-blue-600">{editFormData.impacto}</span>
+                </div>
+                <Slider
+                  value={[editFormData.impacto]}
+                  onValueChange={([value]) => setEditFormData({...editFormData, impacto: value})}
+                  min={1}
+                  max={5}
+                  step={1}
+                  data-testid="edit-slider-impacto"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-risk-controles">Controles Existentes</Label>
+                <Textarea
+                  id="edit-risk-controles"
+                  value={editFormData.controles_existentes}
+                  onChange={(e) => setEditFormData({...editFormData, controles_existentes: e.target.value})}
+                  data-testid="edit-risk-controles"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-risk-mitigacion">Acciones de Mitigación</Label>
+                <Textarea
+                  id="edit-risk-mitigacion"
+                  value={editFormData.acciones_mitigacion}
+                  onChange={(e) => setEditFormData({...editFormData, acciones_mitigacion: e.target.value})}
+                  data-testid="edit-risk-mitigacion"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-risk">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
