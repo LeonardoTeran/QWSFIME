@@ -399,6 +399,14 @@ class RequisitionResponse(RequisitionBase):
     updated_at: str
 
 class RequisitionUpdate(BaseModel):
+    puesto: Optional[str] = None
+    departamento: Optional[str] = None
+    cantidad: Optional[int] = None
+    tipo_contrato: Optional[str] = None
+    justificacion: Optional[str] = None
+    perfil_requerido: Optional[str] = None
+    salario_estimado: Optional[float] = None
+    fecha_requerida: Optional[str] = None
     status: Optional[RequisitionStatus] = None
     comentarios: Optional[str] = None
     aprobador_id: Optional[str] = None
