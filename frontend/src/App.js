@@ -15,6 +15,8 @@ import RisksPage from './pages/RisksPage';
 import AuditsPage from './pages/AuditsPage';
 import UsersPage from './pages/UsersPage';
 import SettingsPage from './pages/SettingsPage';
+import HRPage from './pages/HRPage';
+import OperationsPage from './pages/OperationsPage';
 import './App.css';
 
 // Componente para rutas protegidas con título dinámico
@@ -76,6 +78,24 @@ function App() {
             element={
               <ProtectedRoute title="Auditorías">
                 <AuditsPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/rh"
+            element={
+              <ProtectedRoute title="Recursos Humanos">
+                <HRPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/operaciones"
+            element={
+              <ProtectedRoute title="Operaciones">
+                <OperationsPage />
               </ProtectedRoute>
             }
           />
