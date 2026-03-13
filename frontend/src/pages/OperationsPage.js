@@ -225,6 +225,60 @@ const OperationsPage = () => {
     }
   };
 
+  const handleEditComplaint = async (e) => {
+    e.preventDefault();
+    if (!selectedComplaint) return;
+    
+    try {
+      await axios.put(`${API}/complaints/${selectedComplaint.id}`, editComplaintForm);
+      toast.success('Queja actualizada exitosamente');
+      setShowEditComplaintModal(false);
+      fetchComplaints();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar queja');
+    }
+  };
+
+  const openEditComplaintModal = (complaint) => {
+    setSelectedComplaint(complaint);
+    setEditComplaintForm({
+      cliente: complaint.cliente,
+      contacto: complaint.contacto || '',
+      producto_servicio: complaint.producto_servicio,
+      descripcion: complaint.descripcion,
+      prioridad: complaint.prioridad,
+      accion_inmediata: complaint.accion_inmediata || '',
+      solucion: complaint.solucion || ''
+    });
+    setShowEditComplaintModal(true);
+  };
+
+  const handleEditSupplier = async (e) => {
+    e.preventDefault();
+    if (!selectedSupplier) return;
+    
+    try {
+      await axios.put(`${API}/suppliers/${selectedSupplier.id}`, editSupplierForm);
+      toast.success('Proveedor actualizado exitosamente');
+      setShowEditSupplierModal(false);
+      fetchSuppliers();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar proveedor');
+    }
+  };
+
+  const openEditSupplierModal = (supplier) => {
+    setSelectedSupplier(supplier);
+    setEditSupplierForm({
+      nombre: supplier.nombre,
+      contacto: supplier.contacto || '',
+      email: supplier.email || '',
+      telefono: supplier.telefono || '',
+      productos_servicios: supplier.productos_servicios || ''
+    });
+    setShowEditSupplierModal(true);
+  };
+
   const handleExportComplaints = async () => {
     try {
       const response = await axios.get(`${API}/export/complaints`, {
