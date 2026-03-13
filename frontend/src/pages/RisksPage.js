@@ -408,6 +408,17 @@ const RisksPage = () => {
                             >
                               <Eye size={16} />
                             </Button>
+                            {hasRole(['admin', 'auditor']) && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openEditModal(risk)}
+                                className="text-blue-600 hover:text-blue-700"
+                                data-testid={`edit-risk-${risk.id}`}
+                              >
+                                <Edit size={16} />
+                              </Button>
+                            )}
                             {hasRole(['admin']) && (
                               <Button
                                 variant="ghost"
