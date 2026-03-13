@@ -830,6 +830,187 @@ const OperationsPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Complaint Modal */}
+      <Dialog open={showEditComplaintModal} onOpenChange={setShowEditComplaintModal}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Editar Queja</DialogTitle>
+            <DialogDescription>
+              Modifique los datos de la queja {selectedComplaint?.numero}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditComplaint}>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-cliente">Cliente *</Label>
+                  <Input
+                    id="edit-cliente"
+                    value={editComplaintForm.cliente}
+                    onChange={(e) => setEditComplaintForm({...editComplaintForm, cliente: e.target.value})}
+                    required
+                    data-testid="edit-complaint-cliente"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-contacto">Contacto</Label>
+                  <Input
+                    id="edit-contacto"
+                    value={editComplaintForm.contacto}
+                    onChange={(e) => setEditComplaintForm({...editComplaintForm, contacto: e.target.value})}
+                    data-testid="edit-complaint-contacto"
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-producto">Producto/Servicio</Label>
+                <Input
+                  id="edit-producto"
+                  value={editComplaintForm.producto_servicio}
+                  onChange={(e) => setEditComplaintForm({...editComplaintForm, producto_servicio: e.target.value})}
+                  data-testid="edit-complaint-producto"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-desc">Descripción</Label>
+                <Textarea
+                  id="edit-desc"
+                  value={editComplaintForm.descripcion}
+                  onChange={(e) => setEditComplaintForm({...editComplaintForm, descripcion: e.target.value})}
+                  data-testid="edit-complaint-descripcion"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-prioridad">Prioridad</Label>
+                <Select 
+                  value={editComplaintForm.prioridad}
+                  onValueChange={(value) => setEditComplaintForm({...editComplaintForm, prioridad: value})}
+                >
+                  <SelectTrigger data-testid="edit-complaint-prioridad">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="baja">Baja</SelectItem>
+                    <SelectItem value="media">Media</SelectItem>
+                    <SelectItem value="alta">Alta</SelectItem>
+                    <SelectItem value="critica">Crítica</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-accion">Acción Inmediata</Label>
+                <Textarea
+                  id="edit-accion"
+                  value={editComplaintForm.accion_inmediata}
+                  onChange={(e) => setEditComplaintForm({...editComplaintForm, accion_inmediata: e.target.value})}
+                  placeholder="Acciones tomadas de inmediato..."
+                  data-testid="edit-complaint-accion"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-solucion">Solución</Label>
+                <Textarea
+                  id="edit-solucion"
+                  value={editComplaintForm.solucion}
+                  onChange={(e) => setEditComplaintForm({...editComplaintForm, solucion: e.target.value})}
+                  placeholder="Solución aplicada..."
+                  data-testid="edit-complaint-solucion"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditComplaintModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-complaint">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Supplier Modal */}
+      <Dialog open={showEditSupplierModal} onOpenChange={setShowEditSupplierModal}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Editar Proveedor</DialogTitle>
+            <DialogDescription>
+              Modifique los datos del proveedor {selectedSupplier?.codigo}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEditSupplier}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-nombre">Nombre *</Label>
+                <Input
+                  id="edit-nombre"
+                  value={editSupplierForm.nombre}
+                  onChange={(e) => setEditSupplierForm({...editSupplierForm, nombre: e.target.value})}
+                  required
+                  data-testid="edit-supplier-nombre"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-s-contacto">Contacto</Label>
+                  <Input
+                    id="edit-s-contacto"
+                    value={editSupplierForm.contacto}
+                    onChange={(e) => setEditSupplierForm({...editSupplierForm, contacto: e.target.value})}
+                    data-testid="edit-supplier-contacto"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-s-email">Email</Label>
+                  <Input
+                    id="edit-s-email"
+                    type="email"
+                    value={editSupplierForm.email}
+                    onChange={(e) => setEditSupplierForm({...editSupplierForm, email: e.target.value})}
+                    data-testid="edit-supplier-email"
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-s-telefono">Teléfono</Label>
+                <Input
+                  id="edit-s-telefono"
+                  value={editSupplierForm.telefono}
+                  onChange={(e) => setEditSupplierForm({...editSupplierForm, telefono: e.target.value})}
+                  data-testid="edit-supplier-telefono"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-s-productos">Productos/Servicios</Label>
+                <Textarea
+                  id="edit-s-productos"
+                  value={editSupplierForm.productos_servicios}
+                  onChange={(e) => setEditSupplierForm({...editSupplierForm, productos_servicios: e.target.value})}
+                  data-testid="edit-supplier-productos"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditSupplierModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-supplier">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
