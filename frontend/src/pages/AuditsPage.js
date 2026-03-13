@@ -730,6 +730,119 @@ const AuditsPage = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Audit Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Editar Auditoría</DialogTitle>
+            <DialogDescription>
+              Modifique los datos de la auditoría {selectedAudit?.numero}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEdit}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-titulo">Título *</Label>
+                <Input
+                  id="edit-titulo"
+                  value={editFormData.titulo}
+                  onChange={(e) => setEditFormData({...editFormData, titulo: e.target.value})}
+                  required
+                  data-testid="edit-audit-titulo"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-tipo">Tipo *</Label>
+                  <Select 
+                    value={editFormData.tipo} 
+                    onValueChange={(value) => setEditFormData({...editFormData, tipo: value})}
+                  >
+                    <SelectTrigger data-testid="edit-audit-tipo">
+                      <SelectValue placeholder="Seleccionar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {AUDIT_TYPES.map(type => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-proceso">Proceso a Auditar *</Label>
+                  <Input
+                    id="edit-proceso"
+                    value={editFormData.proceso_auditado}
+                    onChange={(e) => setEditFormData({...editFormData, proceso_auditado: e.target.value})}
+                    required
+                    data-testid="edit-audit-proceso"
+                  />
+                </div>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-fecha">Fecha Programada</Label>
+                  <Input
+                    id="edit-fecha"
+                    type="date"
+                    value={editFormData.fecha_programada}
+                    onChange={(e) => setEditFormData({...editFormData, fecha_programada: e.target.value})}
+                    data-testid="edit-audit-fecha"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-status">Estado</Label>
+                  <Select 
+                    value={editFormData.status} 
+                    onValueChange={(value) => setEditFormData({...editFormData, status: value})}
+                  >
+                    <SelectTrigger data-testid="edit-audit-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="programada">Programada</SelectItem>
+                      <SelectItem value="en_proceso">En Proceso</SelectItem>
+                      <SelectItem value="completada">Completada</SelectItem>
+                      <SelectItem value="cancelada">Cancelada</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-objetivo">Objetivo</Label>
+                <Textarea
+                  id="edit-objetivo"
+                  value={editFormData.objetivo}
+                  onChange={(e) => setEditFormData({...editFormData, objetivo: e.target.value})}
+                  data-testid="edit-audit-objetivo"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-alcance">Alcance</Label>
+                <Textarea
+                  id="edit-alcance"
+                  value={editFormData.alcance}
+                  onChange={(e) => setEditFormData({...editFormData, alcance: e.target.value})}
+                  data-testid="edit-audit-alcance"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-audit">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
