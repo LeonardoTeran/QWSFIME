@@ -80,6 +80,7 @@ const AuditsPage = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showFindingModal, setShowFindingModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
   
@@ -90,6 +91,16 @@ const AuditsPage = () => {
     fecha_programada: '',
     objetivo: '',
     alcance: ''
+  });
+
+  const [editFormData, setEditFormData] = useState({
+    titulo: '',
+    tipo: '',
+    proceso_auditado: '',
+    fecha_programada: '',
+    objetivo: '',
+    alcance: '',
+    status: ''
   });
   
   const [findingData, setFindingData] = useState({
