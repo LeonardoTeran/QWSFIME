@@ -84,6 +84,7 @@ const OperationsPage = () => {
   const [loadingComplaints, setLoadingComplaints] = useState(true);
   const [showComplaintModal, setShowComplaintModal] = useState(false);
   const [showComplaintDetailModal, setShowComplaintDetailModal] = useState(false);
+  const [showEditComplaintModal, setShowEditComplaintModal] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [complaintForm, setComplaintForm] = useState({
     cliente: '',
@@ -93,12 +94,22 @@ const OperationsPage = () => {
     prioridad: 'media',
     fecha_incidente: ''
   });
+  const [editComplaintForm, setEditComplaintForm] = useState({
+    cliente: '',
+    contacto: '',
+    producto_servicio: '',
+    descripcion: '',
+    prioridad: '',
+    accion_inmediata: '',
+    solucion: ''
+  });
   
   // Suppliers state
   const [suppliers, setSuppliers] = useState([]);
   const [loadingSuppliers, setLoadingSuppliers] = useState(true);
   const [showSupplierModal, setShowSupplierModal] = useState(false);
   const [showEvalSupplierModal, setShowEvalSupplierModal] = useState(false);
+  const [showEditSupplierModal, setShowEditSupplierModal] = useState(false);
   const [selectedSupplier, setSelectedSupplier] = useState(null);
   const [supplierForm, setSupplierForm] = useState({
     nombre: '',
@@ -107,6 +118,13 @@ const OperationsPage = () => {
     email: '',
     telefono: '',
     categoria: '',
+    productos_servicios: ''
+  });
+  const [editSupplierForm, setEditSupplierForm] = useState({
+    nombre: '',
+    contacto: '',
+    email: '',
+    telefono: '',
     productos_servicios: ''
   });
   const [evalCriteria, setEvalCriteria] = useState([
