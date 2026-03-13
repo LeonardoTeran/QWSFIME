@@ -1,0 +1,137 @@
+{
+  "design_system": {
+    "name": "QualityWeb360_Core",
+    "theme": "light",
+    "archetype": "Swiss & High-Contrast",
+    "emotional_tone": "Authoritative, Precise, Trustworthy, Efficient",
+    "typography": {
+      "headings": {
+        "font_family": "Outfit, sans-serif",
+        "weights": ["500", "600", "700"],
+        "usage": "Use for all page titles, card headers, and modal titles. Letter-spacing: -0.02em."
+      },
+      "body": {
+        "font_family": "Inter, sans-serif",
+        "weights": ["400", "500"],
+        "usage": "Use for all standard text, table data, and form inputs. High legibility focus."
+      },
+      "mono": {
+        "font_family": "JetBrains Mono, monospace",
+        "usage": "Use for document IDs, audit codes, and technical references."
+      }
+    },
+    "colors": {
+      "primary": {
+        "name": "ISO Blue",
+        "hex": "#2563EB",
+        "usage": "Primary buttons, active states, key links."
+      },
+      "secondary": {
+        "name": "Slate Grey",
+        "hex": "#64748B",
+        "usage": "Secondary text, icons, borders."
+      },
+      "background": {
+        "default": "#F8FAFC",
+        "paper": "#FFFFFF",
+        "sidebar": "#0F172A"
+      },
+      "semantic": {
+        "success": "#10B981",
+        "warning": "#F59E0B",
+        "error": "#EF4444",
+        "info": "#3B82F6"
+      },
+      "text": {
+        "primary": "#0F172A",
+        "secondary": "#64748B",
+        "muted": "#94A3B8"
+      }
+    },
+    "spacing": {
+      "scale": "Tailwind Default",
+      "container_padding": "p-6 md:p-8 lg:p-10",
+      "card_padding": "p-6",
+      "section_gap": "gap-8"
+    },
+    "layout": {
+      "structure": "Sidebar Navigation (Left) + Top Bar (Header) + Main Content Area",
+      "grid_system": "Bento Grid (Mode B - High Density) for Dashboards",
+      "container_width": "max-w-7xl mx-auto for forms/lists, w-full for dashboards",
+      "z_index": {
+        "modal": 50,
+        "dropdown": 40,
+        "header": 30,
+        "sidebar": 20
+      }
+    },
+    "components": {
+      "buttons": {
+        "style": "rounded-md",
+        "variants": {
+          "primary": "bg-primary text-white hover:bg-primary/90 shadow-sm",
+          "secondary": "bg-white text-slate-900 border border-slate-200 hover:bg-slate-50 shadow-sm",
+          "ghost": "hover:bg-slate-100 text-slate-600"
+        }
+      },
+      "cards": {
+        "style": "bg-white rounded-lg border border-slate-200 shadow-sm hover:shadow-md transition-shadow duration-200",
+        "header": "border-b border-slate-100 p-4",
+        "content": "p-4"
+      },
+      "inputs": {
+        "style": "rounded-md border-slate-200 focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+      },
+      "tables": {
+        "style": "w-full text-sm text-left",
+        "header": "bg-slate-50 text-slate-500 font-medium uppercase tracking-wider",
+        "row": "border-b border-slate-100 hover:bg-slate-50/50 transition-colors"
+      }
+    },
+    "visual_enhancers": {
+      "shadows": "shadow-sm for cards, shadow-lg for modals/dropdowns",
+      "borders": "1px solid #E2E8F0 (Slate 200)",
+      "radius": "rounded-md (0.375rem) for inputs/buttons, rounded-lg (0.5rem) for cards",
+      "glassmorphism": "Use sparingly on sticky headers: bg-white/80 backdrop-blur-md border-b border-slate-200/50"
+    },
+    "motion": {
+      "transitions": "all 0.2s ease-in-out",
+      "hover_lift": "transform hover:-translate-y-0.5 transition-transform duration-200",
+      "micro_interactions": "Active states on buttons, row highlights on tables"
+    },
+    "assets": {
+      "icons": "Lucide React (Stroke width 1.5px for elegance)",
+      "images": {
+        "dashboard_hero": "https://images.unsplash.com/photo-1758518729685-f88df7890776?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1Mjh8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBvZmZpY2UlMjB0ZWFtJTIwbWVldGluZ3xlbnwwfHx8fDE3NzM0MjM1ODF8MA&ixlib=rb-4.1.0&q=85",
+        "industrial_context": "https://images.unsplash.com/photo-1659353587228-5dbbebb5d98f?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDZ8MHwxfHNlYXJjaHwxfHxpbmR1c3RyaWFsJTIwcXVhbGl0eSUyMGNvbnRyb2wlMjBpbnNwZWN0b3IlMjB0YWJsZXR8ZW58MHx8fHwxNzczNDIzNTk3fDA&ixlib=rb-4.1.0&q=85",
+        "team_collaboration": "https://images.unsplash.com/photo-1768796372063-4da660e034b8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MDZ8MHwxfHNlYXJjaHwyfHxpbmR1c3RyaWFsJTIwcXVhbGl0eSUyMGNvbnRyb2wlMjBpbnNwZWN0b3IlMjB0YWJsZXR8ZW58MHx8fHwxNzczNDIzNTk3fDA&ixlib=rb-4.1.0&q=85"
+      }
+    },
+    "accessibility": {
+      "contrast": "Ensure WCAG AA compliance (4.5:1) for all text.",
+      "focus_states": "Visible focus rings on all interactive elements.",
+      "semantic_html": "Use proper heading hierarchy (h1-h6) and landmarks."
+    },
+    "instructions_to_main_agent": [
+      "Implement a 'Swiss Clarity' design: minimal, grid-based, high contrast.",
+      "Use the 'Bento Grid' layout for the main dashboard to display KPIs effectively.",
+      "Ensure the Sidebar is collapsible to maximize screen real estate for data tables.",
+      "Use 'Outfit' font for headings to give a modern, tech-forward feel, and 'Inter' for body text for maximum readability.",
+      "Prioritize data visualization: Use Recharts for KPI trends (Line, Bar, Pie charts).",
+      "Implement a 'Document Viewer' placeholder using an iframe or a dedicated component style.",
+      "Use the provided image URLs for user avatars, dashboard widgets, or empty states.",
+      "Strictly follow the color palette: Slate 900 for primary text, ISO Blue for actions.",
+      "Do NOT use gradients for backgrounds; keep it flat and clean.",
+      "Ensure all interactive elements have `data-testid` attributes."
+    ],
+    "universal_guidelines": [
+      "Avoid 'AI Slop': No generic centered layouts, no excessive gradients.",
+      "Use 2-3x more spacing than typical designs for breathing room.",
+      "Every interaction needs micro-animations (hover, focus, active).",
+      "Use 'sonner' for toast notifications.",
+      "Do not use 'Space Grotesk' font.",
+      "Do not use Teal (#1B93A4) for dashboards.",
+      "Create depth through layered design elements with z-index hierarchy."
+    ]
+  }
+}
