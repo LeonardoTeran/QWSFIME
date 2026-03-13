@@ -690,6 +690,105 @@ const CAPAsPage = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Edit CAPA Modal */}
+      <Dialog open={showEditModal} onOpenChange={setShowEditModal}>
+        <DialogContent className="sm:max-w-[550px]">
+          <DialogHeader>
+            <DialogTitle>Editar CAPA</DialogTitle>
+            <DialogDescription>
+              Modifique los datos de la acción correctiva {selectedCAPA?.numero}
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleEdit}>
+            <div className="grid gap-4 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit-capa-titulo">Título *</Label>
+                <Input
+                  id="edit-capa-titulo"
+                  value={editFormData.titulo}
+                  onChange={(e) => setEditFormData({...editFormData, titulo: e.target.value})}
+                  required
+                  data-testid="edit-capa-titulo"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-capa-descripcion">Descripción *</Label>
+                <Textarea
+                  id="edit-capa-descripcion"
+                  value={editFormData.descripcion}
+                  onChange={(e) => setEditFormData({...editFormData, descripcion: e.target.value})}
+                  required
+                  data-testid="edit-capa-descripcion"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="edit-capa-origen">Origen</Label>
+                  <Input
+                    id="edit-capa-origen"
+                    value={editFormData.origen}
+                    onChange={(e) => setEditFormData({...editFormData, origen: e.target.value})}
+                    data-testid="edit-capa-origen"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="edit-capa-area">Área Afectada</Label>
+                  <Input
+                    id="edit-capa-area"
+                    value={editFormData.area_afectada}
+                    onChange={(e) => setEditFormData({...editFormData, area_afectada: e.target.value})}
+                    data-testid="edit-capa-area"
+                  />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-capa-inmediatas">Acciones Inmediatas</Label>
+                <Textarea
+                  id="edit-capa-inmediatas"
+                  value={editFormData.acciones_inmediatas}
+                  onChange={(e) => setEditFormData({...editFormData, acciones_inmediatas: e.target.value})}
+                  placeholder="Acciones tomadas de inmediato..."
+                  data-testid="edit-capa-inmediatas"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-capa-correctivas">Acciones Correctivas</Label>
+                <Textarea
+                  id="edit-capa-correctivas"
+                  value={editFormData.acciones_correctivas}
+                  onChange={(e) => setEditFormData({...editFormData, acciones_correctivas: e.target.value})}
+                  placeholder="Acciones para eliminar la causa raíz..."
+                  data-testid="edit-capa-correctivas"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="edit-capa-fecha">Fecha Compromiso</Label>
+                <Input
+                  id="edit-capa-fecha"
+                  type="date"
+                  value={editFormData.fecha_compromiso}
+                  onChange={(e) => setEditFormData({...editFormData, fecha_compromiso: e.target.value})}
+                  data-testid="edit-capa-fecha"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowEditModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="save-edit-capa">
+                Guardar Cambios
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
