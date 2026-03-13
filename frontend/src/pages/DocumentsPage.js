@@ -323,6 +323,15 @@ const DocumentsPage = () => {
                         >
                           <Eye size={16} />
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(doc)}
+                          className="text-blue-600 hover:text-blue-700"
+                          data-testid={`edit-doc-${doc.id}`}
+                        >
+                          <Edit size={16} />
+                        </Button>
                         {doc.status !== 'aprobado' && hasRole(['admin', 'auditor']) && (
                           <Button
                             variant="ghost"
