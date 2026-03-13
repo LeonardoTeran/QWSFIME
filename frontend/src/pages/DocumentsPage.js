@@ -1,0 +1,497 @@
+// =============================================================================
+// QualityWeb360 - Página de Control de Documentos
+// =============================================================================
+
+import React, { useState, useEffect } from 'react';
+import axios from 'axios';
+import {
+  FileText,
+  Plus,
+  Search,
+  Filter,
+  Eye,
+  Edit,
+  Trash2,
+  CheckCircle,
+  Clock,
+  FileCheck,
+  AlertCircle,
+  Download,
+  Upload
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../components/ui/table';
+import { toast } from 'sonner';
+import { useAuth } from '../context/AuthContext';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+const DOCUMENT_TYPES = [
+  { value: 'procedimiento', label: 'Procedimiento' },
+  { value: 'instructivo', label: 'Instructivo' },
+  { value: 'formato', label: 'Formato' },
+  { value: 'manual', label: 'Manual' },
+  { value: 'politica', label: 'Política' },
+  { value: 'registro', label: 'Registro' },
+];
+
+const DOCUMENT_STATUS = {
+  borrador: { label: 'Borrador', color: 'badge-gray', icon: Clock },
+  en_revision: { label: 'En Revisión', color: 'badge-warning', icon: AlertCircle },
+  aprobado: { label: 'Aprobado', color: 'badge-success', icon: CheckCircle },
+  obsoleto: { label: 'Obsoleto', color: 'badge-error', icon: FileCheck },
+};
+
+const DocumentsPage = () => {
+  const { hasRole } = useAuth();
+  const [documents, setDocuments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterType, setFilterType] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  
+  // Modal states
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [selectedDoc, setSelectedDoc] = useState(null);
+  const [formData, setFormData] = useState({
+    codigo: '',
+    titulo: '',
+    tipo: '',
+    descripcion: '',
+    departamento: '',
+    proceso: ''
+  });
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  const fetchDocuments = async () => {
+    try {
+      const response = await axios.get(`${API}/documents`);
+      setDocuments(response.data);
+    } catch (error) {
+      console.error('Error al cargar documentos:', error);
+      toast.error('Error al cargar documentos');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post(`${API}/documents`, formData);
+      toast.success('Documento creado exitosamente');
+      setShowCreateModal(false);
+      resetForm();
+      fetchDocuments();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al crear documento');
+    }
+  };
+
+  const handleApprove = async (docId) => {
+    try {
+      await axios.post(`${API}/documents/${docId}/approve`);
+      toast.success('Documento aprobado');
+      fetchDocuments();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al aprobar documento');
+    }
+  };
+
+  const handleDelete = async (docId) => {
+    if (!window.confirm('¿Está seguro de eliminar este documento?')) return;
+    
+    try {
+      await axios.delete(`${API}/documents/${docId}`);
+      toast.success('Documento eliminado');
+      fetchDocuments();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al eliminar documento');
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      codigo: '',
+      titulo: '',
+      tipo: '',
+      descripcion: '',
+      departamento: '',
+      proceso: ''
+    });
+  };
+
+  const filteredDocuments = documents.filter(doc => {
+    const matchesSearch = doc.titulo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         doc.codigo.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesType = filterType === 'all' || doc.tipo === filterType;
+    const matchesStatus = filterStatus === 'all' || doc.status === filterStatus;
+    return matchesSearch && matchesType && matchesStatus;
+  });
+
+  const getStatusBadge = (status) => {
+    const config = DOCUMENT_STATUS[status] || DOCUMENT_STATUS.borrador;
+    const Icon = config.icon;
+    return (
+      <span className={`badge ${config.color} flex items-center gap-1`}>
+        <Icon size={12} />
+        {config.label}
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-6" data-testid="documents-page">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900" style={{ fontFamily: 'Outfit, sans-serif' }}>
+            Control de Documentos
+          </h2>
+          <p className="text-slate-500 text-sm mt-1">
+            Gestión del listado maestro de documentos ISO 9001:2015
+          </p>
+        </div>
+        <Button 
+          onClick={() => setShowCreateModal(true)}
+          data-testid="create-document-btn"
+        >
+          <Plus size={18} className="mr-2" />
+          Nuevo Documento
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1 relative">
+              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                placeholder="Buscar por código o título..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-10"
+                data-testid="search-documents"
+              />
+            </div>
+            <Select value={filterType} onValueChange={setFilterType}>
+              <SelectTrigger className="w-full md:w-48" data-testid="filter-type">
+                <SelectValue placeholder="Tipo" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los tipos</SelectItem>
+                {DOCUMENT_TYPES.map(type => (
+                  <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger className="w-full md:w-48" data-testid="filter-status">
+                <SelectValue placeholder="Estado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos los estados</SelectItem>
+                <SelectItem value="borrador">Borrador</SelectItem>
+                <SelectItem value="en_revision">En Revisión</SelectItem>
+                <SelectItem value="aprobado">Aprobado</SelectItem>
+                <SelectItem value="obsoleto">Obsoleto</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Documents Table */}
+      <Card>
+        <CardContent className="p-0">
+          {loading ? (
+            <div className="flex items-center justify-center h-64">
+              <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          ) : filteredDocuments.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-64 text-slate-500">
+              <FileText size={48} className="mb-4 text-slate-300" />
+              <p>No se encontraron documentos</p>
+              <Button 
+                variant="link" 
+                onClick={() => setShowCreateModal(true)}
+                className="mt-2"
+              >
+                Crear primer documento
+              </Button>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Título</TableHead>
+                  <TableHead>Tipo</TableHead>
+                  <TableHead>Versión</TableHead>
+                  <TableHead>Estado</TableHead>
+                  <TableHead>Departamento</TableHead>
+                  <TableHead className="text-right">Acciones</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredDocuments.map((doc) => (
+                  <TableRow key={doc.id} data-testid={`doc-row-${doc.id}`}>
+                    <TableCell className="font-mono text-sm font-medium">
+                      {doc.codigo}
+                    </TableCell>
+                    <TableCell className="font-medium">{doc.titulo}</TableCell>
+                    <TableCell className="capitalize">{doc.tipo}</TableCell>
+                    <TableCell>
+                      <span className="badge badge-info">v{doc.version}</span>
+                    </TableCell>
+                    <TableCell>{getStatusBadge(doc.status)}</TableCell>
+                    <TableCell>{doc.departamento || '-'}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedDoc(doc);
+                            setShowViewModal(true);
+                          }}
+                          data-testid={`view-doc-${doc.id}`}
+                        >
+                          <Eye size={16} />
+                        </Button>
+                        {doc.status !== 'aprobado' && hasRole(['admin', 'auditor']) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleApprove(doc.id)}
+                            className="text-green-600 hover:text-green-700"
+                            data-testid={`approve-doc-${doc.id}`}
+                          >
+                            <CheckCircle size={16} />
+                          </Button>
+                        )}
+                        {hasRole(['admin']) && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(doc.id)}
+                            className="text-red-600 hover:text-red-700"
+                            data-testid={`delete-doc-${doc.id}`}
+                          >
+                            <Trash2 size={16} />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Create Document Modal */}
+      <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Nuevo Documento</DialogTitle>
+            <DialogDescription>
+              Complete los datos del nuevo documento del sistema de gestión.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleCreate}>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="codigo">Código *</Label>
+                  <Input
+                    id="codigo"
+                    value={formData.codigo}
+                    onChange={(e) => setFormData({...formData, codigo: e.target.value.toUpperCase()})}
+                    placeholder="DOC-001"
+                    required
+                    data-testid="input-codigo"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="tipo">Tipo *</Label>
+                  <Select 
+                    value={formData.tipo} 
+                    onValueChange={(value) => setFormData({...formData, tipo: value})}
+                  >
+                    <SelectTrigger data-testid="input-tipo">
+                      <SelectValue placeholder="Seleccionar" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DOCUMENT_TYPES.map(type => (
+                        <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="titulo">Título *</Label>
+                <Input
+                  id="titulo"
+                  value={formData.titulo}
+                  onChange={(e) => setFormData({...formData, titulo: e.target.value})}
+                  placeholder="Nombre del documento"
+                  required
+                  data-testid="input-titulo"
+                />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="descripcion">Descripción</Label>
+                <Input
+                  id="descripcion"
+                  value={formData.descripcion}
+                  onChange={(e) => setFormData({...formData, descripcion: e.target.value})}
+                  placeholder="Breve descripción del documento"
+                  data-testid="input-descripcion"
+                />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="departamento">Departamento</Label>
+                  <Input
+                    id="departamento"
+                    value={formData.departamento}
+                    onChange={(e) => setFormData({...formData, departamento: e.target.value})}
+                    placeholder="Ej: Calidad"
+                    data-testid="input-departamento"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="proceso">Proceso</Label>
+                  <Input
+                    id="proceso"
+                    value={formData.proceso}
+                    onChange={(e) => setFormData({...formData, proceso: e.target.value})}
+                    placeholder="Ej: Producción"
+                    data-testid="input-proceso"
+                  />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setShowCreateModal(false)}>
+                Cancelar
+              </Button>
+              <Button type="submit" data-testid="submit-document">
+                Crear Documento
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Document Modal */}
+      <Dialog open={showViewModal} onOpenChange={setShowViewModal}>
+        <DialogContent className="sm:max-w-[600px]">
+          <DialogHeader>
+            <DialogTitle>Detalle del Documento</DialogTitle>
+          </DialogHeader>
+          {selectedDoc && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-slate-500">Código</Label>
+                  <p className="font-mono font-medium">{selectedDoc.codigo}</p>
+                </div>
+                <div>
+                  <Label className="text-slate-500">Versión</Label>
+                  <p className="font-medium">v{selectedDoc.version}</p>
+                </div>
+              </div>
+              
+              <div>
+                <Label className="text-slate-500">Título</Label>
+                <p className="font-medium">{selectedDoc.titulo}</p>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-slate-500">Tipo</Label>
+                  <p className="capitalize">{selectedDoc.tipo}</p>
+                </div>
+                <div>
+                  <Label className="text-slate-500">Estado</Label>
+                  <div className="mt-1">{getStatusBadge(selectedDoc.status)}</div>
+                </div>
+              </div>
+              
+              <div>
+                <Label className="text-slate-500">Descripción</Label>
+                <p>{selectedDoc.descripcion || 'Sin descripción'}</p>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-slate-500">Departamento</Label>
+                  <p>{selectedDoc.departamento || '-'}</p>
+                </div>
+                <div>
+                  <Label className="text-slate-500">Proceso</Label>
+                  <p>{selectedDoc.proceso || '-'}</p>
+                </div>
+              </div>
+              
+              <div className="pt-4 border-t">
+                <Label className="text-slate-500">Información de Auditoría</Label>
+                <div className="grid grid-cols-2 gap-4 mt-2 text-sm">
+                  <div>
+                    <span className="text-slate-500">Creado:</span>
+                    <p>{new Date(selectedDoc.created_at).toLocaleDateString('es-ES')}</p>
+                  </div>
+                  {selectedDoc.fecha_aprobacion && (
+                    <div>
+                      <span className="text-slate-500">Aprobado:</span>
+                      <p>{new Date(selectedDoc.fecha_aprobacion).toLocaleDateString('es-ES')}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default DocumentsPage;
