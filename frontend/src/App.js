@@ -1,53 +1,116 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+// =============================================================================
+// QualityWeb360 - App Principal
+// =============================================================================
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { AuthProvider } from './context/AuthContext';
+import Layout from './components/Layout';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import DocumentsPage from './pages/DocumentsPage';
+import CAPAsPage from './pages/CAPAsPage';
+import RisksPage from './pages/RisksPage';
+import AuditsPage from './pages/AuditsPage';
+import UsersPage from './pages/UsersPage';
+import SettingsPage from './pages/SettingsPage';
+import './App.css';
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
-
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
-
-  return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
+// Componente para rutas protegidas con título dinámico
+const ProtectedRoute = ({ children, title }) => {
+  return <Layout title={title}>{children}</Layout>;
 };
 
 function App() {
   return (
-    <div className="App">
+    <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
+          {/* Ruta pública */}
+          <Route path="/login" element={<LoginPage />} />
+          
+          {/* Rutas protegidas */}
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute title="Dashboard">
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/documentos"
+            element={
+              <ProtectedRoute title="Control de Documentos">
+                <DocumentsPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/capas"
+            element={
+              <ProtectedRoute title="Acciones Correctivas">
+                <CAPAsPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/riesgos"
+            element={
+              <ProtectedRoute title="Gestión de Riesgos">
+                <RisksPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/auditorias"
+            element={
+              <ProtectedRoute title="Auditorías">
+                <AuditsPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/usuarios"
+            element={
+              <ProtectedRoute title="Gestión de Usuarios">
+                <UsersPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
+            path="/configuracion"
+            element={
+              <ProtectedRoute title="Configuración">
+                <SettingsPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          {/* Redirigir rutas no encontradas */}
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
-    </div>
+      
+      {/* Toast notifications */}
+      <Toaster 
+        position="top-right"
+        toastOptions={{
+          style: {
+            background: 'white',
+            border: '1px solid #E2E8F0',
+            borderRadius: '8px',
+          },
+        }}
+      />
+    </AuthProvider>
   );
 }
 
