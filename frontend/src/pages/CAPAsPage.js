@@ -194,6 +194,34 @@ const CAPAsPage = () => {
     }
   };
 
+  const handleEdit = async (e) => {
+    e.preventDefault();
+    if (!selectedCAPA) return;
+    
+    try {
+      await axios.put(`${API}/capas/${selectedCAPA.id}`, editFormData);
+      toast.success('CAPA actualizada exitosamente');
+      setShowEditModal(false);
+      fetchCAPAs();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al actualizar CAPA');
+    }
+  };
+
+  const openEditModal = (capa) => {
+    setSelectedCAPA(capa);
+    setEditFormData({
+      titulo: capa.titulo,
+      descripcion: capa.descripcion,
+      origen: capa.origen,
+      area_afectada: capa.area_afectada,
+      acciones_inmediatas: capa.acciones_inmediatas || '',
+      acciones_correctivas: capa.acciones_correctivas || '',
+      fecha_compromiso: capa.fecha_compromiso || ''
+    });
+    setShowEditModal(true);
+  };
+
   const resetForm = () => {
     setFormData({
       titulo: '',
