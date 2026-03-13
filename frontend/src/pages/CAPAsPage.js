@@ -84,6 +84,7 @@ const CAPAsPage = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showFiveWhyModal, setShowFiveWhyModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [selectedCAPA, setSelectedCAPA] = useState(null);
   
   const [formData, setFormData] = useState({
@@ -92,6 +93,16 @@ const CAPAsPage = () => {
     tipo: '',
     origen: '',
     area_afectada: ''
+  });
+  
+  const [editFormData, setEditFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    origen: '',
+    area_afectada: '',
+    acciones_inmediatas: '',
+    acciones_correctivas: '',
+    fecha_compromiso: ''
   });
   
   const [fiveWhyData, setFiveWhyData] = useState({
