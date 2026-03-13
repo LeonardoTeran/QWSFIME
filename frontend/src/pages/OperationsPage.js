@@ -473,7 +473,16 @@ const OperationsPage = () => {
                         </TableCell>
                         <TableCell>{supplier.rating ? getRatingBadge(supplier.rating) : '-'}</TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditSupplierModal(supplier)}
+                              className="text-blue-600 hover:text-blue-700"
+                              data-testid={`edit-supplier-${supplier.id}`}
+                            >
+                              <Edit size={16} />
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -481,7 +490,7 @@ const OperationsPage = () => {
                                 setSelectedSupplier(supplier);
                                 setShowEvalSupplierModal(true);
                               }}
-                              className="text-blue-600"
+                              className="text-yellow-600"
                               data-testid={`eval-supplier-${supplier.id}`}
                             >
                               <Star size={16} />
