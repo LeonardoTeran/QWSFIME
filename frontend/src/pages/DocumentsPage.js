@@ -78,6 +78,7 @@ const DocumentsPage = () => {
   // Modal states
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState(null);
   const [formData, setFormData] = useState({
     codigo: '',
@@ -86,6 +87,13 @@ const DocumentsPage = () => {
     descripcion: '',
     departamento: '',
     proceso: ''
+  });
+  const [editFormData, setEditFormData] = useState({
+    titulo: '',
+    descripcion: '',
+    departamento: '',
+    proceso: '',
+    status: ''
   });
 
   useEffect(() => {
