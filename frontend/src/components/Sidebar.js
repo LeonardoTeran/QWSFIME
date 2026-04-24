@@ -110,8 +110,7 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
           </div>
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="text-white font-semibold text-sm">QualityWeb</span>
-              <span className="text-slate-400 text-xs">360</span>
+              <span className="text-white font-semibold text-sm">QWS360</span>
             </div>
           )}
           

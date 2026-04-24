@@ -1,5 +1,5 @@
 // =============================================================================
-// QualityWeb360 - Dashboard Principal
+// QWS360 - Dashboard Principal
 // =============================================================================
 
 import React, { useState, useEffect } from 'react';

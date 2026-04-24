@@ -47,7 +47,7 @@ const LoginPage = () => {
     const result = await login(email, password);
     
     if (result.success) {
-      toast.success('Bienvenido a QualityWeb360');
+      toast.success('Bienvenido a QWS360');
       navigate('/');
     } else {
       toast.error(result.error);
@@ -104,9 +104,8 @@ const LoginPage = () => {
           </div>
           <div className="flex flex-col">
             <span className="text-2xl font-bold text-slate-900" style={{ fontFamily: 'Outfit, sans-serif' }}>
-              QualityWeb
+              QWS360
             </span>
-            <span className="text-sm text-slate-500 -mt-1">360</span>
           </div>
         </div>
 

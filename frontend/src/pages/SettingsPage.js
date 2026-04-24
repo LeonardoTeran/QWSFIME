@@ -1,5 +1,5 @@
 // =============================================================================
-// QualityWeb360 - Página de Configuración
+// QWS360 - Página de Configuración
 // =============================================================================
 
 import React from 'react';
@@ -312,11 +312,11 @@ const SettingsPage = () => {
                 <div className="space-y-4">
                   <div>
                     <Label className="text-slate-500">Versión del Sistema</Label>
-                    <p className="font-mono font-medium">QualityWeb360 v1.0.0</p>
+                    <p className="font-mono font-medium">QWS360 v1.0.0</p>
                   </div>
                   <div>
                     <Label className="text-slate-500">Base de Datos</Label>
-                    <p className="font-mono font-medium">MongoDB</p>
+                    <p className="font-mono font-medium">SQL Server</p>
                   </div>
                   <div>
                     <Label className="text-slate-500">Última Actualización</Label>
