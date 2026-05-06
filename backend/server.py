@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import Column, String, Integer, Boolean, Float, DateTime, ForeignKey, Text, JSON
-from .database import engine, Base, get_db
+from database import engine, Base, get_db
 import os
 import logging
 from pathlib import Path
@@ -38,15 +38,6 @@ JWT_EXPIRATION_HOURS = 24
 
 # Create the main app
 app = FastAPI(title="QualityWeb360 API", version="1.0.0")
-
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -1119,6 +1110,7 @@ async def create_document(
         codigo=doc_data.codigo,
         titulo=doc_data.titulo,
         tipo=doc_data.tipo.value,
+        descripcion=doc_data.descripcion,
         departamento=doc_data.departamento,
         proceso=doc_data.proceso,
         version=1,
@@ -1192,24 +1184,6 @@ async def approve_document(
     db.commit()
     db.refresh(doc)
     return doc
-
-@api_router.get("/documents/{doc_id}/preview")
-async def preview_document(doc_id: str, db: Session = Depends(get_db)):
-    doc = db.query(DocumentTable).filter(DocumentTable.id == doc_id).first()
-    if not doc or not doc.archivo_url:
-        raise HTTPException(status_code=404, detail="Archivo no encontrado")
-
-    # El 'archivo_url' guarda algo como "manual/archivo.pdf"
-    file_path = UPLOAD_DIR / doc.archivo_url
-    
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="El archivo físico no existe en el servidor")
-
-    return StreamingResponse(
-        open(file_path, "rb"), 
-        media_type="application/pdf",
-        headers={"Content-Disposition": "inline"} 
-    )
 
 @api_router.post("/documents/{doc_id}/new-version", response_model=DocumentResponse)
 async def create_new_version(
@@ -1290,36 +1264,57 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 @api_router.post("/documents/{doc_id}/upload")
 async def upload_document_file(
-    doc_id: str, 
-    file: UploadFile = File(...), 
+    doc_id: str,
+    file: UploadFile = File(...),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    """Sube un archivo PDF/Office a un documento"""
+    # Verificar que el documento existe
     doc = db.query(DocumentTable).filter(DocumentTable.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="Documento no encontrado")
     
-    # TRUCO: Crear subcarpeta basada en el tipo de documento (ej: manual, procedimiento)
-    folder_name = doc.tipo.lower() if doc.tipo else "otros"
-    target_dir = UPLOAD_DIR / folder_name
-    target_dir.mkdir(parents=True, exist_ok=True) # Crea la carpeta si no existe
-
-    # Generar path único
-    unique_filename = f"{doc_id}_{uuid.uuid4().hex[:8]}{Path(file.filename).suffix}"
-    file_path = target_dir / unique_filename
-
-    # Guardar archivo físico
+    # Verificar extensión
+    file_ext = Path(file.filename).suffix.lower()
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Tipo de archivo no permitido. Extensiones válidas: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Leer contenido y verificar tamaño
     content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="El archivo excede el tamaño máximo de 10MB")
+    
+    # Generar nombre único
+    unique_filename = f"{doc_id}_{uuid.uuid4().hex[:8]}{file_ext}"
+    file_path = UPLOAD_DIR / unique_filename
+    
+    # Eliminar archivo anterior si existe
+    if doc.archivo_url:
+        old_file = UPLOAD_DIR / doc.archivo_url.split("/")[-1]
+        if old_file.exists():
+            old_file.unlink()
+    
+    # Guardar archivo
     with open(file_path, "wb") as f:
         f.write(content)
-
-    # ACTUALIZAR SQL: Guardamos el path relativo en 'archivo_url' para que el Front lo use
-    # Usamos un campo para el nombre y otro para la ruta relativa (puedes usar 'descripcion' o añadir una columna)
-    doc.archivo_url = f"{folder_name}/{unique_filename}" 
-    doc.archivo_nombre = file.filename
-    doc.updated_at = datetime.now(timezone.utc).isoformat()
     
+    # Actualizar documento en BD
+    now = datetime.now(timezone.utc).isoformat()
+    doc.archivo_url = f"/api/documents/{doc_id}/download"
+    doc.archivo_nombre = file.filename
+    doc.updated_at = now
     db.commit()
-    return {"message": "Archivo guardado en " + folder_name}
+    db.refresh(doc)
+    
+    return {
+        "message": "Archivo subido correctamente",
+        "archivo_nombre": file.filename,
+        "archivo_url": doc.archivo_url
+    }
 
 @api_router.get("/documents/{doc_id}/download")
 async def download_document_file(
@@ -2610,10 +2605,15 @@ async def health_check():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 # Include the router in the main app
-
-
 app.include_router(api_router)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("startup")
 async def startup_event():
