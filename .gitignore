@@ -3,7 +3,6 @@
 # IDE and editors
 .idea/
 .vscode/
-.conda/
 
 # Dependencies
 node_modules/
