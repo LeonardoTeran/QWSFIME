@@ -5,6 +5,11 @@
 /.pnp
 .pnp.js
 
+# Entornos virtuales
+.conda/
+env/
+venv/
+
 # testing
 /coverage
 

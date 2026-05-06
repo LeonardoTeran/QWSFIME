@@ -16,10 +16,10 @@ SQL_USER = os.getenv("SQL_USER", "FISADMIN")
 SQL_PASSWORD = os.getenv("SQL_PASSWORD", "methodeadmin10")
 SQL_DRIVER = os.getenv("SQL_DRIVER", "ODBC Driver 17 for SQL Server")
 
-# Connection String Construction
+
 connection_url = (
-    f"mssql+pyodbc://{SQL_USER}:{quote_plus(SQL_PASSWORD)}@{SQL_SERVER}/{SQL_DATABASE}"
-    f"?driver={quote_plus(SQL_DRIVER)}&TrustServerCertificate=yes"
+    f"mssql+pyodbc://@(localdb)\\mssqllocaldb/{SQL_DATABASE}"
+    f"?driver={quote_plus(SQL_DRIVER)}&Trusted_Connection=yes&TrustServerCertificate=yes"
 )
 
 engine = create_engine(
