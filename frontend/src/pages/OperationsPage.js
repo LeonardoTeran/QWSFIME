@@ -17,7 +17,9 @@ import {
   AlertTriangle,
   CheckCircle,
   Clock,
-  Download
+  Download,
+  Upload,
+  FileX
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -129,12 +131,15 @@ const OperationsPage = () => {
     productos_servicios: ''
   });
   const [evalCriteria, setEvalCriteria] = useState([
-    { criterio: 'Calidad del producto/servicio', peso: 2.0, calificacion: 3, evidencia: '' },
-    { criterio: 'Tiempo de entrega', peso: 1.5, calificacion: 3, evidencia: '' },
-    { criterio: 'Precio competitivo', peso: 1.0, calificacion: 3, evidencia: '' },
-    { criterio: 'Servicio post-venta', peso: 1.0, calificacion: 3, evidencia: '' },
     { criterio: 'Documentación', peso: 0.5, calificacion: 3, evidencia: '' },
   ]);
+
+  // Upload state
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedEntity, setSelectedEntity] = useState(null);
+  const [entityType, setEntityType] = useState(''); // 'complaints' or 'suppliers'
 
   useEffect(() => {
     fetchComplaints();
@@ -280,6 +285,86 @@ const OperationsPage = () => {
     setShowEditSupplierModal(true);
   };
 
+  const handleDownloadFile = async (entity, type) => {
+    try {
+      const response = await axios.get(`${API}/${type}/${entity.id}/download`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', entity.archivo_nombre || 'archivo.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Archivo descargado');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al descargar archivo');
+    }
+  };
+
+  const handleDeleteFile = async (entity, type) => {
+    if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
+    try {
+      await axios.delete(`${API}/${type}/${entity.id}/file`);
+      toast.success('Archivo eliminado');
+      if (type === 'complaints') fetchComplaints();
+      else fetchSuppliers();
+    } catch (error) {
+      toast.error('Error al eliminar archivo');
+    }
+  };
+
+  const openUploadModal = (entity, type) => {
+    setSelectedEntity(entity);
+    setEntityType(type);
+    setShowUploadModal(true);
+  };
+
+  const handleUploadFile = async () => {
+    if (!selectedFile || !selectedEntity) return;
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    try {
+      await axios.post(`${API}/${entityType}/${selectedEntity.id}/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Archivo subido correctamente');
+      setShowUploadModal(false);
+      setSelectedFile(null);
+      if (entityType === 'complaints') fetchComplaints();
+      else fetchSuppliers();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al subir archivo');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDeleteComplaint = async (id) => {
+    if (!window.confirm('¿Está seguro de eliminar esta queja?')) return;
+    try {
+      await axios.delete(`${API}/complaints/${id}`);
+      toast.success('Queja eliminada');
+      fetchComplaints();
+    } catch (error) {
+      toast.error('Error al eliminar');
+    }
+  };
+
+  const handleDeleteSupplier = async (id) => {
+    if (!window.confirm('¿Está seguro de eliminar este proveedor?')) return;
+    try {
+      await axios.delete(`${API}/suppliers/${id}`);
+      toast.success('Proveedor eliminado');
+      fetchSuppliers();
+    } catch (error) {
+      toast.error('Error al eliminar');
+    }
+  };
+
   const handleExportComplaints = async () => {
     try {
       const response = await axios.get(`${API}/export/complaints`, {
@@ -391,6 +476,38 @@ const OperationsPage = () => {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
+                            {complaint.archivo_url ? (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDownloadFile(complaint, 'complaints')}
+                                  className="text-green-600 hover:text-green-700"
+                                  title="Descargar archivo"
+                                >
+                                  <Download size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteFile(complaint, 'complaints')}
+                                  className="text-red-500 hover:text-red-600"
+                                  title="Eliminar archivo"
+                                >
+                                  <FileX size={16} />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openUploadModal(complaint, 'complaints')}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Subir archivo"
+                              >
+                                <Upload size={16} />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="sm"
@@ -410,6 +527,15 @@ const OperationsPage = () => {
                               data-testid={`edit-complaint-${complaint.id}`}
                             >
                               <Edit size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteComplaint(complaint.id)}
+                              className="text-red-600 hover:text-red-700"
+                              title="Eliminar registro"
+                            >
+                              <Trash2 size={16} />
                             </Button>
                           </div>
                         </TableCell>
@@ -474,6 +600,38 @@ const OperationsPage = () => {
                         <TableCell>{supplier.rating ? getRatingBadge(supplier.rating) : '-'}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
+                            {supplier.archivo_url ? (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDownloadFile(supplier, 'suppliers')}
+                                  className="text-green-600 hover:text-green-700"
+                                  title="Descargar archivo"
+                                >
+                                  <Download size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteFile(supplier, 'suppliers')}
+                                  className="text-red-500 hover:text-red-600"
+                                  title="Eliminar archivo"
+                                >
+                                  <FileX size={16} />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openUploadModal(supplier, 'suppliers')}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Subir archivo"
+                              >
+                                <Upload size={16} />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="sm"
@@ -494,6 +652,15 @@ const OperationsPage = () => {
                               data-testid={`eval-supplier-${supplier.id}`}
                             >
                               <Star size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteSupplier(supplier.id)}
+                              className="text-red-600 hover:text-red-700"
+                              title="Eliminar registro"
+                            >
+                              <Trash2 size={16} />
                             </Button>
                           </div>
                         </TableCell>
@@ -1009,6 +1176,40 @@ const OperationsPage = () => {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload File Modal */}
+      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Subir Archivo / Evidencia</DialogTitle>
+            <DialogDescription>
+              Seleccione el archivo PDF para adjuntar a este registro.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="file">Archivo PDF</Label>
+              <Input
+                id="file"
+                type="file"
+                accept=".pdf"
+                onChange={(e) => setSelectedFile(e.target.files[0])}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUploadModal(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleUploadFile} 
+              disabled={!selectedFile || uploadingFile}
+            >
+              {uploadingFile ? 'Subiendo...' : 'Subir Archivo'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

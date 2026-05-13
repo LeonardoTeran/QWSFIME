@@ -15,7 +15,11 @@ import {
   Clock,
   AlertCircle,
   XCircle,
-  ArrowRight
+  ArrowRight,
+  Download,
+  Upload,
+  Eye as EyeIcon,
+  FileX
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -48,6 +52,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import useLists from '../hooks/useLists';
+
+
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -73,7 +80,7 @@ const PHVA_STEPS = [
 ];
 
 const CAPAsPage = () => {
-  const { hasRole } = useAuth();
+  const { hasRole, token: authToken } = useAuth();
   const [capas, setCAPAs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -85,7 +92,12 @@ const CAPAsPage = () => {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showFiveWhyModal, setShowFiveWhyModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [selectedCAPA, setSelectedCAPA] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
   
   const [formData, setFormData] = useState({
     titulo: '',
@@ -118,6 +130,8 @@ const CAPAsPage = () => {
     respuesta_5: '',
     causa_raiz: ''
   });
+
+  const { departmentsList } = useLists();
 
   useEffect(() => {
     fetchCAPAs();
@@ -162,6 +176,66 @@ const CAPAsPage = () => {
       }
     } catch (error) {
       toast.error('Error al actualizar estado');
+    }
+  };
+
+  const handleDownloadFile = async (capa) => {
+    try {
+      const response = await axios.get(`${API}/capas/${capa.id}/download`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', capa.archivo_nombre || 'archivo.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Archivo descargado');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al descargar archivo');
+    }
+  };
+
+
+
+  const openUploadModal = (capa) => {
+    setSelectedCAPA(capa);
+    setShowUploadModal(true);
+  };
+
+  const handleUploadFile = async () => {
+    if (!selectedFile || !selectedCAPA) return;
+    
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    
+    try {
+      await axios.post(`${API}/capas/${selectedCAPA.id}/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Archivo subido correctamente');
+      setShowUploadModal(false);
+      setSelectedFile(null);
+      fetchCAPAs();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al subir archivo');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDeleteFile = async (capa) => {
+    if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
+    
+    try {
+      await axios.delete(`${API}/capas/${capa.id}/file`);
+      toast.success('Archivo eliminado');
+      fetchCAPAs();
+    } catch (error) {
+      toast.error('Error al eliminar archivo');
     }
   };
 
@@ -411,29 +485,68 @@ const CAPAsPage = () => {
                           size="sm"
                           onClick={() => openDetailModal(capa)}
                           data-testid={`view-capa-${capa.id}`}
+                          title="Ver detalle"
                         >
                           <Eye size={16} />
                         </Button>
+                        
+                        {capa.archivo_url ? (
+                          <>
+
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDownloadFile(capa)}
+                              className="text-green-600 hover:text-green-700"
+                              title="Descargar archivo"
+                              data-testid={`download-capa-${capa.id}`}
+                            >
+                              <Download size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteFile(capa)}
+                              className="text-red-500 hover:text-red-600"
+                              title="Eliminar archivo"
+                              data-testid={`delete-file-capa-${capa.id}`}
+                            >
+                              <FileX size={16} />
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openUploadModal(capa)}
+                            className="text-blue-600 hover:text-blue-700"
+                            title="Subir evidencia/archivo"
+                            data-testid={`upload-capa-${capa.id}`}
+                          >
+                            <Upload size={16} />
+                          </Button>
+                        )}
+
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditModal(capa)}
                           className="text-blue-600 hover:text-blue-700"
+                          title="Editar"
                           data-testid={`edit-capa-${capa.id}`}
                         >
                           <Edit size={16} />
                         </Button>
-                        {hasRole(['admin']) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(capa.id)}
-                            className="text-red-600 hover:text-red-700"
-                            data-testid={`delete-capa-${capa.id}`}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(capa.id)}
+                          className="text-red-600 hover:text-red-700"
+                          title="Eliminar CAPA"
+                          data-testid={`delete-capa-${capa.id}`}
+                        >
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -510,14 +623,20 @@ const CAPAsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="area">Área Afectada *</Label>
-                  <Input
-                    id="area"
-                    value={formData.area_afectada}
-                    onChange={(e) => setFormData({...formData, area_afectada: e.target.value})}
-                    placeholder="Ej: Producción"
+                  <Select 
+                    value={formData.area_afectada} 
+                    onValueChange={(val) => setFormData({...formData, area_afectada: val})}
                     required
-                    data-testid="input-capa-area"
-                  />
+                  >
+                    <SelectTrigger id="area" data-testid="input-capa-area">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departmentsList.map(d => (
+                        <SelectItem key={d.id} value={d.nombre}>{d.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -736,12 +855,19 @@ const CAPAsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="edit-capa-area">Área Afectada</Label>
-                  <Input
-                    id="edit-capa-area"
-                    value={editFormData.area_afectada}
-                    onChange={(e) => setEditFormData({...editFormData, area_afectada: e.target.value})}
-                    data-testid="edit-capa-area"
-                  />
+                  <Select 
+                    value={editFormData.area_afectada} 
+                    onValueChange={(val) => setEditFormData({...editFormData, area_afectada: val})}
+                  >
+                    <SelectTrigger id="edit-capa-area" data-testid="edit-capa-area">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departmentsList.map(d => (
+                        <SelectItem key={d.id} value={d.nombre}>{d.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               
@@ -789,6 +915,43 @@ const CAPAsPage = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Upload Modal */}
+      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Subir Archivo / Evidencia</DialogTitle>
+            <DialogDescription>
+              Adjunte un archivo PDF o documento de Office a la CAPA {selectedCAPA?.numero}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="file">Seleccionar archivo (PDF, Word, Excel)</Label>
+              <Input
+                id="file"
+                type="file"
+                onChange={(e) => setSelectedFile(e.target.files[0])}
+                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                data-testid="file-input"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUploadModal(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleUploadFile} 
+              disabled={!selectedFile || uploadingFile}
+              data-testid="confirm-upload"
+            >
+              {uploadingFile ? 'Subiendo...' : 'Subir Archivo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 };

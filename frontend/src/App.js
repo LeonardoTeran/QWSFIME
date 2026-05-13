@@ -31,6 +31,7 @@ const ProtectedRoute = ({ children, title }) => {
 function App() {
   return (
     <AuthProvider>
+      <Toaster position="top-right" richColors />
       <BrowserRouter>
         <Routes>
           {/* Ruta pública */}

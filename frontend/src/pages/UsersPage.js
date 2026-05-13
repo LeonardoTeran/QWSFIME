@@ -354,28 +354,24 @@ const UsersPage = () => {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {hasRole(['admin']) && (
-                          <>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openEditModal(user)}
-                              data-testid={`edit-user-${user.id}`}
-                            >
-                              <Edit size={16} />
-                            </Button>
-                            {user.id !== currentUser?.id && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleDelete(user.id)}
-                                className="text-red-600 hover:text-red-700"
-                                data-testid={`delete-user-${user.id}`}
-                              >
-                                <Trash2 size={16} />
-                              </Button>
-                            )}
-                          </>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(user)}
+                          data-testid={`edit-user-${user.id}`}
+                        >
+                          <Edit size={16} />
+                        </Button>
+                        {user.id !== currentUser?.id && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(user.id)}
+                            className="text-red-600 hover:text-red-700"
+                            data-testid={`delete-user-${user.id}`}
+                          >
+                            <Trash2 size={16} />
+                          </Button>
                         )}
                       </div>
                     </TableCell>

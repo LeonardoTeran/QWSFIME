@@ -17,7 +17,8 @@ import {
   FileCheck,
   AlertCircle,
   Download,
-  Upload
+  Upload,
+  FileX
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -48,6 +49,8 @@ import {
 } from '../components/ui/table';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import useLists from '../hooks/useLists';
+
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -68,7 +71,7 @@ const DOCUMENT_STATUS = {
 };
 
 const DocumentsPage = () => {
-  const { hasRole } = useAuth();
+  const { user, hasRole, token: authToken } = useAuth();
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -80,6 +83,8 @@ const DocumentsPage = () => {
   const [showViewModal, setShowViewModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [selectedDoc, setSelectedDoc] = useState(null);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
@@ -98,6 +103,7 @@ const DocumentsPage = () => {
     proceso: '',
     status: ''
   });
+  const { departmentsList, processesList } = useLists();
 
   useEffect(() => {
     fetchDocuments();
@@ -248,6 +254,8 @@ const DocumentsPage = () => {
       toast.error(error.response?.data?.detail || 'Error al descargar archivo');
     }
   };
+
+  // --- Fin Previsualización ---
 
   const handleDeleteFile = async (doc) => {
     if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
@@ -419,22 +427,34 @@ const DocumentsPage = () => {
                           <Eye size={16} />
                         </Button>
                         {doc.archivo_url ? (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDownloadFile(doc)}
-                            className="text-green-600 hover:text-green-700"
-                            title="Descargar archivo"
-                            data-testid={`download-doc-${doc.id}`}
-                          >
-                            <Download size={16} />
-                          </Button>
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDownloadFile(doc)}
+                              className="text-green-600 hover:text-green-700"
+                              title="Descargar archivo"
+                              data-testid={`download-doc-${doc.id}`}
+                            >
+                              <Download size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteFile(doc)}
+                              className="text-red-500 hover:text-red-600"
+                              title="Eliminar archivo"
+                              data-testid={`delete-file-doc-${doc.id}`}
+                            >
+                              <FileX size={16} />
+                            </Button>
+                          </>
                         ) : (
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => openUploadModal(doc)}
-                            className="text-purple-600 hover:text-purple-700"
+                            className="text-blue-600 hover:text-blue-700"
                             title="Subir archivo"
                             data-testid={`upload-doc-${doc.id}`}
                           >
@@ -461,17 +481,16 @@ const DocumentsPage = () => {
                             <CheckCircle size={16} />
                           </Button>
                         )}
-                        {hasRole(['admin']) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(doc.id)}
-                            className="text-red-600 hover:text-red-700"
-                            data-testid={`delete-doc-${doc.id}`}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(doc.id)}
+                          className="text-red-600 hover:text-red-700"
+                          data-testid={`delete-doc-${doc.id}`}
+                          title="Eliminar documento"
+                        >
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -549,23 +568,35 @@ const DocumentsPage = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="departamento">Departamento</Label>
-                  <Input
-                    id="departamento"
-                    value={formData.departamento}
-                    onChange={(e) => setFormData({...formData, departamento: e.target.value})}
-                    placeholder="Ej: Calidad"
-                    data-testid="input-departamento"
-                  />
+                  <Select 
+                    value={formData.departamento} 
+                    onValueChange={(val) => setFormData({...formData, departamento: val})}
+                  >
+                    <SelectTrigger id="departamento">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departmentsList.map(d => (
+                        <SelectItem key={d.id} value={d.nombre}>{d.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="proceso">Proceso</Label>
-                  <Input
-                    id="proceso"
-                    value={formData.proceso}
-                    onChange={(e) => setFormData({...formData, proceso: e.target.value})}
-                    placeholder="Ej: Producción"
-                    data-testid="input-proceso"
-                  />
+                  <Select 
+                    value={formData.proceso} 
+                    onValueChange={(val) => setFormData({...formData, proceso: val})}
+                  >
+                    <SelectTrigger id="proceso">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {processesList.map(p => (
+                        <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -674,7 +705,7 @@ const DocumentsPage = () => {
                         onClick={() => handleDeleteFile(selectedDoc)}
                         data-testid="delete-file-btn"
                       >
-                        <Trash2 size={14} />
+                        <FileX size={14} />
                       </Button>
                     </div>
                   </div>
@@ -736,21 +767,35 @@ const DocumentsPage = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="edit-departamento">Departamento</Label>
-                  <Input
-                    id="edit-departamento"
-                    value={editFormData.departamento}
-                    onChange={(e) => setEditFormData({...editFormData, departamento: e.target.value})}
-                    data-testid="edit-doc-departamento"
-                  />
+                  <Select 
+                    value={editFormData.departamento} 
+                    onValueChange={(val) => setEditFormData({...editFormData, departamento: val})}
+                  >
+                    <SelectTrigger id="edit-departamento">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departmentsList.map(d => (
+                        <SelectItem key={d.id} value={d.nombre}>{d.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="edit-proceso">Proceso</Label>
-                  <Input
-                    id="edit-proceso"
-                    value={editFormData.proceso}
-                    onChange={(e) => setEditFormData({...editFormData, proceso: e.target.value})}
-                    data-testid="edit-doc-proceso"
-                  />
+                  <Select 
+                    value={editFormData.proceso} 
+                    onValueChange={(val) => setEditFormData({...editFormData, proceso: val})}
+                  >
+                    <SelectTrigger id="edit-proceso">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {processesList.map(p => (
+                        <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               

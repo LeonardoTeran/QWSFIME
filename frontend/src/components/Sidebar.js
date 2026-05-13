@@ -105,12 +105,14 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
       >
         {/* Logo */}
         <div className="sidebar-logo">
-          <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0">
-            <Award size={24} className="text-white" />
-          </div>
+          <img 
+            src="/logo_fime.png" 
+            alt="FIME Logo" 
+            className={`w-10 h-10 object-contain ${collapsed ? '' : 'mr-2'}`}
+          />
           {!collapsed && (
             <div className="flex flex-col">
-              <span className="text-white font-semibold text-sm">QWS360</span>
+              <span className="text-white font-semibold text-sm">QualityWeb360</span>
             </div>
           )}
           

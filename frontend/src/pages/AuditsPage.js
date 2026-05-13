@@ -17,7 +17,11 @@ import {
   CheckCircle,
   Clock,
   XCircle,
-  FileText
+  FileText,
+  Download,
+  Upload,
+  Eye as EyeIcon,
+  FileX
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -51,6 +55,8 @@ import { Calendar as CalendarComponent } from '../components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import useLists from '../hooks/useLists';
+
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -70,7 +76,7 @@ const AUDIT_STATUS = {
 };
 
 const AuditsPage = () => {
-  const { hasRole } = useAuth();
+  const { user, hasRole, token: authToken } = useAuth();
   const [audits, setAudits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -81,8 +87,13 @@ const AuditsPage = () => {
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showFindingModal, setShowFindingModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [selectedAudit, setSelectedAudit] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
   
   const [formData, setFormData] = useState({
     titulo: '',
@@ -110,6 +121,8 @@ const AuditsPage = () => {
     clausula_iso: ''
   });
 
+  const { processesList } = useLists();
+
   useEffect(() => {
     fetchAudits();
   }, []);
@@ -123,6 +136,66 @@ const AuditsPage = () => {
       toast.error('Error al cargar auditorías');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadFile = async (audit) => {
+    try {
+      const response = await axios.get(`${API}/audits/${audit.id}/download`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', audit.archivo_nombre || 'archivo.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Archivo descargado');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al descargar archivo');
+    }
+  };
+
+
+
+  const openUploadModal = (audit) => {
+    setSelectedAudit(audit);
+    setShowUploadModal(true);
+  };
+
+  const handleUploadFile = async () => {
+    if (!selectedFile || !selectedAudit) return;
+    
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    
+    try {
+      await axios.post(`${API}/audits/${selectedAudit.id}/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Archivo subido correctamente');
+      setShowUploadModal(false);
+      setSelectedFile(null);
+      fetchAudits();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al subir archivo');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDeleteFile = async (audit) => {
+    if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
+    
+    try {
+      await axios.delete(`${API}/audits/${audit.id}/file`);
+      toast.success('Archivo eliminado');
+      fetchAudits();
+    } catch (error) {
+      toast.error('Error al eliminar archivo');
     }
   };
 
@@ -387,29 +460,68 @@ const AuditsPage = () => {
                             setShowDetailModal(true);
                           }}
                           data-testid={`view-audit-${audit.id}`}
+                          title="Ver detalle"
                         >
                           <Eye size={16} />
                         </Button>
+
+                        {audit.archivo_url ? (
+                          <>
+
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDownloadFile(audit)}
+                              className="text-green-600 hover:text-green-700"
+                              title="Descargar archivo"
+                              data-testid={`download-audit-${audit.id}`}
+                            >
+                              <Download size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteFile(audit)}
+                              className="text-red-500 hover:text-red-600"
+                              title="Eliminar archivo"
+                              data-testid={`delete-file-audit-${audit.id}`}
+                            >
+                              <FileX size={16} />
+                            </Button>
+                          </>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openUploadModal(audit)}
+                            className="text-blue-600 hover:text-blue-700"
+                            title="Subir evidencia/archivo"
+                            data-testid={`upload-audit-${audit.id}`}
+                          >
+                            <Upload size={16} />
+                          </Button>
+                        )}
+
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditModal(audit)}
                           className="text-blue-600 hover:text-blue-700"
+                          title="Editar"
                           data-testid={`edit-audit-${audit.id}`}
                         >
                           <Edit size={16} />
                         </Button>
-                        {hasRole(['admin']) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(audit.id)}
-                            className="text-red-600 hover:text-red-700"
-                            data-testid={`delete-audit-${audit.id}`}
-                          >
-                            <Trash2 size={16} />
-                          </Button>
-                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDelete(audit.id)}
+                          className="text-red-600 hover:text-red-700"
+                          title="Eliminar Auditoría"
+                          data-testid={`delete-audit-${audit.id}`}
+                        >
+                          <Trash2 size={16} />
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -462,14 +574,20 @@ const AuditsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="proceso">Proceso a Auditar *</Label>
-                  <Input
-                    id="proceso"
-                    value={formData.proceso_auditado}
-                    onChange={(e) => setFormData({...formData, proceso_auditado: e.target.value})}
-                    placeholder="Ej: Producción"
+                  <Select 
+                    value={formData.proceso_auditado} 
+                    onValueChange={(val) => setFormData({...formData, proceso_auditado: val})}
                     required
-                    data-testid="input-audit-proceso"
-                  />
+                  >
+                    <SelectTrigger id="proceso" data-testid="input-audit-proceso">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {processesList.map(p => (
+                        <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               
@@ -772,13 +890,20 @@ const AuditsPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="edit-proceso">Proceso a Auditar *</Label>
-                  <Input
-                    id="edit-proceso"
-                    value={editFormData.proceso_auditado}
-                    onChange={(e) => setEditFormData({...editFormData, proceso_auditado: e.target.value})}
+                  <Select 
+                    value={editFormData.proceso_auditado} 
+                    onValueChange={(val) => setEditFormData({...editFormData, proceso_auditado: val})}
                     required
-                    data-testid="edit-audit-proceso"
-                  />
+                  >
+                    <SelectTrigger id="edit-proceso" data-testid="edit-audit-proceso">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {processesList.map(p => (
+                        <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               
@@ -843,6 +968,43 @@ const AuditsPage = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Upload Modal */}
+      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Subir Archivo / Reporte</DialogTitle>
+            <DialogDescription>
+              Adjunte un archivo PDF o documento de Office a la auditoría {selectedAudit?.numero}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="file">Seleccionar archivo (PDF, Word, Excel)</Label>
+              <Input
+                id="file"
+                type="file"
+                onChange={(e) => setSelectedFile(e.target.files[0])}
+                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                data-testid="file-input"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUploadModal(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleUploadFile} 
+              disabled={!selectedFile || uploadingFile}
+              data-testid="confirm-upload"
+            >
+              {uploadingFile ? 'Subiendo...' : 'Subir Archivo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 };

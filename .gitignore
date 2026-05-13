@@ -91,3 +91,8 @@ frontend/node_modules/.cache/default-development/2.pack
 # Environment files
 *.env
 *.env.*
+
+# Uploads
+backend/uploads/
+uploads/
+*.pdf

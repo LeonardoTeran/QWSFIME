@@ -13,7 +13,11 @@ import {
   Trash2,
   TrendingUp,
   TrendingDown,
-  AlertTriangle
+  AlertTriangle,
+  Download,
+  Upload,
+  Eye as EyeIcon,
+  FileX
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -46,6 +50,8 @@ import {
 import { Slider } from '../components/ui/slider';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import useLists from '../hooks/useLists';
+
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -62,7 +68,7 @@ const RISK_LEVELS = {
 };
 
 const RisksPage = () => {
-  const { hasRole } = useAuth();
+  const { hasRole, token: authToken } = useAuth();
   const [risks, setRisks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -73,7 +79,12 @@ const RisksPage = () => {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [selectedRisk, setSelectedRisk] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
   
   const [formData, setFormData] = useState({
     titulo: '',
@@ -94,6 +105,7 @@ const RisksPage = () => {
     controles_existentes: '',
     acciones_mitigacion: ''
   });
+  const { processesList } = useLists();
 
   useEffect(() => {
     fetchRisks();
@@ -108,6 +120,66 @@ const RisksPage = () => {
       toast.error('Error al cargar riesgos');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDownloadFile = async (risk) => {
+    try {
+      const response = await axios.get(`${API}/risks/${risk.id}/download`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', risk.archivo_nombre || 'archivo.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Archivo descargado');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al descargar archivo');
+    }
+  };
+
+
+
+  const openUploadModal = (risk) => {
+    setSelectedRisk(risk);
+    setShowUploadModal(true);
+  };
+
+  const handleUploadFile = async () => {
+    if (!selectedFile || !selectedRisk) return;
+    
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    
+    try {
+      await axios.post(`${API}/risks/${selectedRisk.id}/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Archivo subido correctamente');
+      setShowUploadModal(false);
+      setSelectedFile(null);
+      fetchRisks();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al subir archivo');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDeleteFile = async (risk) => {
+    if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
+    
+    try {
+      await axios.delete(`${API}/risks/${risk.id}/file`);
+      toast.success('Archivo eliminado');
+      fetchRisks();
+    } catch (error) {
+      toast.error('Error al eliminar archivo');
     }
   };
 
@@ -405,31 +477,70 @@ const RisksPage = () => {
                                 setShowDetailModal(true);
                               }}
                               data-testid={`view-risk-${risk.id}`}
+                              title="Ver detalle"
                             >
                               <Eye size={16} />
                             </Button>
+
+                            {risk.archivo_url ? (
+                              <>
+
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDownloadFile(risk)}
+                                  className="text-green-600 hover:text-green-700"
+                                  title="Descargar archivo"
+                                  data-testid={`download-risk-${risk.id}`}
+                                >
+                                  <Download size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteFile(risk)}
+                                  className="text-red-500 hover:text-red-600"
+                                  title="Eliminar archivo"
+                                  data-testid={`delete-file-risk-${risk.id}`}
+                                >
+                                  <FileX size={16} />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openUploadModal(risk)}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Subir evidencia/archivo"
+                                data-testid={`upload-risk-${risk.id}`}
+                              >
+                                <Upload size={16} />
+                              </Button>
+                            )}
+
                             {hasRole(['admin', 'auditor']) && (
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => openEditModal(risk)}
                                 className="text-blue-600 hover:text-blue-700"
+                                title="Editar"
                                 data-testid={`edit-risk-${risk.id}`}
                               >
                                 <Edit size={16} />
                               </Button>
                             )}
-                            {hasRole(['admin']) && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleDelete(risk.id)}
-                                className="text-red-600 hover:text-red-700"
-                                data-testid={`delete-risk-${risk.id}`}
-                              >
-                                <Trash2 size={16} />
-                              </Button>
-                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDelete(risk.id)}
+                              className="text-red-600 hover:text-red-700"
+                              title="Eliminar Riesgo"
+                              data-testid={`delete-risk-${risk.id}`}
+                            >
+                              <Trash2 size={16} />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -484,14 +595,20 @@ const RisksPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="proceso">Proceso *</Label>
-                  <Input
-                    id="proceso"
-                    value={formData.proceso}
-                    onChange={(e) => setFormData({...formData, proceso: e.target.value})}
-                    placeholder="Ej: Producción"
+                  <Select 
+                    value={formData.proceso} 
+                    onValueChange={(val) => setFormData({...formData, proceso: val})}
                     required
-                    data-testid="input-risk-proceso"
-                  />
+                  >
+                    <SelectTrigger id="proceso">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {processesList.map(p => (
+                        <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               
@@ -690,12 +807,19 @@ const RisksPage = () => {
               
               <div className="space-y-2">
                 <Label htmlFor="edit-risk-proceso">Proceso</Label>
-                <Input
-                  id="edit-risk-proceso"
-                  value={editFormData.proceso}
-                  onChange={(e) => setEditFormData({...editFormData, proceso: e.target.value})}
-                  data-testid="edit-risk-proceso"
-                />
+                <Select 
+                  value={editFormData.proceso} 
+                  onValueChange={(val) => setEditFormData({...editFormData, proceso: val})}
+                >
+                  <SelectTrigger id="edit-risk-proceso">
+                    <SelectValue placeholder="Seleccionar..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {processesList.map(p => (
+                      <SelectItem key={p.id} value={p.nombre}>{p.nombre}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               
               <div className="space-y-3">
@@ -759,6 +883,43 @@ const RisksPage = () => {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Upload Modal */}
+      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Subir Archivo / Evidencia</DialogTitle>
+            <DialogDescription>
+              Adjunte un archivo PDF o documento de Office al riesgo {selectedRisk?.codigo}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="file">Seleccionar archivo (PDF, Word, Excel)</Label>
+              <Input
+                id="file"
+                type="file"
+                onChange={(e) => setSelectedFile(e.target.files[0])}
+                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                data-testid="file-input"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUploadModal(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleUploadFile} 
+              disabled={!selectedFile || uploadingFile}
+              data-testid="confirm-upload"
+            >
+              {uploadingFile ? 'Subiendo...' : 'Subir Archivo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 };

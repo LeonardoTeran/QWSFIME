@@ -99,12 +99,14 @@ const LoginPage = () => {
       <div className="login-card animate-fade-in">
         {/* Logo */}
         <div className="login-logo">
-          <div className="login-logo-icon">
-            <Award size={28} />
-          </div>
+          <img 
+            src="/logo_fime.png" 
+            alt="FIME Logo" 
+            className="w-20 h-20 object-contain mb-2"
+          />
           <div className="flex flex-col">
             <span className="text-2xl font-bold text-slate-900" style={{ fontFamily: 'Outfit, sans-serif' }}>
-              QWS360
+              QualityWeb360
             </span>
           </div>
         </div>

@@ -17,7 +17,10 @@ import {
   CheckCircle,
   Clock,
   XCircle,
-  Briefcase
+  Briefcase,
+  Upload,
+  Download,
+  FileX
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -51,6 +54,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import { Slider } from '../components/ui/slider';
 import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import useLists from '../hooks/useLists';
+
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -102,6 +107,7 @@ const HRPage = () => {
     fecha_requerida: '',
     status: ''
   });
+  const { departmentsList } = useLists();
   
   // Evaluations state
   const [evaluations, setEvaluations] = useState([]);
@@ -111,10 +117,15 @@ const HRPage = () => {
   const [selectedEval, setSelectedEval] = useState(null);
   const [users, setUsers] = useState([]);
   const [evalFormData, setEvalFormData] = useState({
-    empleado_id: '',
-    periodo: '',
     tipo: ''
   });
+
+  // Upload state
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedEntity, setSelectedEntity] = useState(null);
+  const [entityType, setEntityType] = useState(''); // 'requisitions' or 'evaluations'
 
   useEffect(() => {
     fetchRequisitions();
@@ -257,6 +268,86 @@ const HRPage = () => {
     }
   };
 
+  const handleDownloadFile = async (entity, type) => {
+    try {
+      const response = await axios.get(`${API}/${type}/${entity.id}/download`, {
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', entity.archivo_nombre || 'archivo.pdf');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Archivo descargado');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al descargar archivo');
+    }
+  };
+
+  const handleDeleteFile = async (entity, type) => {
+    if (!window.confirm('¿Está seguro de eliminar el archivo adjunto?')) return;
+    try {
+      await axios.delete(`${API}/${type}/${entity.id}/file`);
+      toast.success('Archivo eliminado');
+      if (type === 'requisitions') fetchRequisitions();
+      else fetchEvaluations();
+    } catch (error) {
+      toast.error('Error al eliminar archivo');
+    }
+  };
+
+  const openUploadModal = (entity, type) => {
+    setSelectedEntity(entity);
+    setEntityType(type);
+    setShowUploadModal(true);
+  };
+
+  const handleUploadFile = async () => {
+    if (!selectedFile || !selectedEntity) return;
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    try {
+      await axios.post(`${API}/${entityType}/${selectedEntity.id}/upload`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      toast.success('Archivo subido correctamente');
+      setShowUploadModal(false);
+      setSelectedFile(null);
+      if (entityType === 'requisitions') fetchRequisitions();
+      else fetchEvaluations();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Error al subir archivo');
+    } finally {
+      setUploadingFile(false);
+    }
+  };
+
+  const handleDeleteRequisition = async (id) => {
+    if (!window.confirm('¿Está seguro de eliminar esta requisición?')) return;
+    try {
+      await axios.delete(`${API}/requisitions/${id}`);
+      toast.success('Requisición eliminada');
+      fetchRequisitions();
+    } catch (error) {
+      toast.error('Error al eliminar');
+    }
+  };
+
+  const handleDeleteEvaluation = async (id) => {
+    if (!window.confirm('¿Está seguro de eliminar esta evaluación?')) return;
+    try {
+      await axios.delete(`${API}/evaluations/${id}`);
+      toast.success('Evaluación eliminada');
+      fetchEvaluations();
+    } catch (error) {
+      toast.error('Error al eliminar');
+    }
+  };
+
   const getStatusBadge = (status) => {
     const config = REQUISITION_STATUS[status] || REQUISITION_STATUS.pendiente;
     const Icon = config.icon;
@@ -344,6 +435,38 @@ const HRPage = () => {
                         <TableCell>{getStatusBadge(req.status)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-2">
+                            {req.archivo_url ? (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDownloadFile(req, 'requisitions')}
+                                  className="text-green-600 hover:text-green-700"
+                                  title="Descargar archivo"
+                                >
+                                  <Download size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteFile(req, 'requisitions')}
+                                  className="text-red-500 hover:text-red-600"
+                                  title="Eliminar archivo"
+                                >
+                                  <FileX size={16} />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openUploadModal(req, 'requisitions')}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Subir archivo"
+                              >
+                                <Upload size={16} />
+                              </Button>
+                            )}
                             <Button
                               variant="ghost"
                               size="sm"
@@ -375,6 +498,15 @@ const HRPage = () => {
                                 </Button>
                               </>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteRequisition(req.id)}
+                              className="text-red-600 hover:text-red-700"
+                              title="Eliminar registro"
+                            >
+                              <Trash2 size={16} />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -448,17 +580,60 @@ const HRPage = () => {
                           </span>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setSelectedEval(evaluation);
-                              setShowEvalDetailModal(true);
-                            }}
-                            data-testid={`view-eval-${evaluation.id}`}
-                          >
-                            <Eye size={16} />
-                          </Button>
+                          <div className="flex items-center justify-end gap-1">
+                            {evaluation.archivo_url ? (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDownloadFile(evaluation, 'evaluations')}
+                                  className="text-green-600 hover:text-green-700"
+                                  title="Descargar archivo"
+                                >
+                                  <Download size={16} />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDeleteFile(evaluation, 'evaluations')}
+                                  className="text-red-500 hover:text-red-600"
+                                  title="Eliminar archivo"
+                                >
+                                  <FileX size={16} />
+                                </Button>
+                              </>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => openUploadModal(evaluation, 'evaluations')}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Subir archivo"
+                              >
+                                <Upload size={16} />
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedEval(evaluation);
+                                setShowEvalDetailModal(true);
+                              }}
+                              data-testid={`view-eval-${evaluation.id}`}
+                            >
+                              <Eye size={16} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteEvaluation(evaluation.id)}
+                              className="text-red-600 hover:text-red-700"
+                              title="Eliminar registro"
+                            >
+                              <Trash2 size={16} />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -495,14 +670,20 @@ const HRPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="departamento">Departamento *</Label>
-                  <Input
-                    id="departamento"
-                    value={reqFormData.departamento}
-                    onChange={(e) => setReqFormData({...reqFormData, departamento: e.target.value})}
-                    placeholder="Ej: Calidad"
+                  <Select 
+                    value={reqFormData.departamento} 
+                    onValueChange={(val) => setReqFormData({...reqFormData, departamento: val})}
                     required
-                    data-testid="input-req-departamento"
-                  />
+                  >
+                    <SelectTrigger id="departamento" data-testid="input-req-departamento">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departmentsList.map(d => (
+                        <SelectItem key={d.id} value={d.nombre}>{d.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -752,13 +933,20 @@ const HRPage = () => {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="edit-departamento">Departamento *</Label>
-                  <Input
-                    id="edit-departamento"
-                    value={editReqFormData.departamento}
-                    onChange={(e) => setEditReqFormData({...editReqFormData, departamento: e.target.value})}
+                  <Select 
+                    value={editReqFormData.departamento} 
+                    onValueChange={(val) => setEditReqFormData({...editReqFormData, departamento: val})}
                     required
-                    data-testid="edit-req-departamento"
-                  />
+                  >
+                    <SelectTrigger id="edit-departamento" data-testid="edit-req-departamento">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {departmentsList.map(d => (
+                        <SelectItem key={d.id} value={d.nombre}>{d.nombre}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -864,6 +1052,40 @@ const HRPage = () => {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload File Modal */}
+      <Dialog open={showUploadModal} onOpenChange={setShowUploadModal}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Subir Archivo / Evidencia</DialogTitle>
+            <DialogDescription>
+              Seleccione el archivo PDF para adjuntar a este registro.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="file">Archivo PDF</Label>
+              <Input
+                id="file"
+                type="file"
+                accept=".pdf"
+                onChange={(e) => setSelectedFile(e.target.files[0])}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowUploadModal(false)}>
+              Cancelar
+            </Button>
+            <Button 
+              onClick={handleUploadFile} 
+              disabled={!selectedFile || uploadingFile}
+            >
+              {uploadingFile ? 'Subiendo...' : 'Subir Archivo'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

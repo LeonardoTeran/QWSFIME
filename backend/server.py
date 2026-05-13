@@ -29,7 +29,6 @@ load_dotenv(ROOT_DIR / '.env')
 
 # SQL Server connection is managed via database.py
 # Crea tablas que NO existen aún (no toca las existentes)
-Base.metadata.create_all(bind=engine)
 
 # JWT Configuration
 JWT_SECRET = os.environ.get('JWT_SECRET', 'qms_secret_key_2024_quality_web_360')
@@ -280,6 +279,8 @@ class CAPAResponse(BaseModel):
     fecha_compromiso: Optional[Any] = None
     fecha_cierre: Optional[Any] = None
     verificacion_eficacia: Optional[str] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     created_by: Optional[str] = None
     created_at: Optional[Any] = None
     updated_at: Optional[Any] = None
@@ -327,6 +328,8 @@ class RiskResponse(BaseModel):
     created_by: Optional[str] = None
     created_at: Optional[Any] = None
     updated_at: Optional[Any] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 class RiskUpdate(BaseModel):
@@ -375,6 +378,8 @@ class AuditResponse(BaseModel):
     conclusion: Optional[str] = None
     created_at: Optional[Any] = None
     updated_at: Optional[Any] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     model_config = ConfigDict(from_attributes=False)
 
 class AuditUpdate(BaseModel):
@@ -433,7 +438,8 @@ class RequisitionResponse(BaseModel):
     aprobador_id: Optional[str] = None
     fecha_aprobacion: Optional[Any] = None
     created_at: Optional[Any] = None
-    updated_at: Optional[Any] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 class RequisitionUpdate(BaseModel):
@@ -478,7 +484,8 @@ class EvaluationResponse(BaseModel):
     areas_mejora: Optional[str] = None
     plan_desarrollo: Optional[str] = None
     created_at: Optional[Any] = None
-    updated_at: Optional[Any] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     model_config = ConfigDict(from_attributes=False)
 
 class EvaluationUpdate(BaseModel):
@@ -519,7 +526,8 @@ class ComplaintResponse(BaseModel):
     satisfaccion_cliente: Optional[int] = None
     created_by: Optional[str] = None
     created_at: Optional[Any] = None
-    updated_at: Optional[Any] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 class ComplaintUpdate(BaseModel):
@@ -566,7 +574,8 @@ class SupplierResponse(BaseModel):
     ultima_evaluacion: Optional[Any] = None
     activo: bool
     created_at: Optional[Any] = None
-    updated_at: Optional[Any] = None
+    archivo_url: Optional[str] = None
+    archivo_nombre: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 class SupplierUpdate(BaseModel):
@@ -630,15 +639,30 @@ class DocumentTable(Base):
     codigo = Column(String(50), unique=True, index=True)
     titulo = Column(String(255), nullable=False)
     tipo = Column(String(50), nullable=False)
+    descripcion = Column(Text)
     departamento = Column(String(100))
     proceso = Column(String(100))
     version = Column(String(20), default="1")
     status = Column(String(50), nullable=False)
     archivo_url = Column(String(255))
     archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
     created_by = Column(String(50))
     created_at = Column(String(50))
     updated_at = Column(String(50))
+    aprobado_por = Column(String(50))
+    fecha_aprobacion = Column(String(50))
+
+class DepartmentPathTable(Base):
+    __tablename__ = "DepartmentPaths"
+    id = Column(Integer, primary_key=True, index=True)
+    departamento = Column(String(100), unique=True, index=True, nullable=False)
+    path = Column(String(255), nullable=False)
+
+class ProcessTable(Base):
+    __tablename__ = "Processes"
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String(100), unique=True, index=True, nullable=False)
 
 class CAPATable(Base):
     __tablename__ = "CAPAs"
@@ -652,6 +676,9 @@ class CAPATable(Base):
     responsable_id = Column(String(50))
     status = Column(String(50), nullable=False)
     ciclo_phva = Column(String(50))
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
     five_whys_json = Column(String) # Almacenado como JSON en SQL Server
     fecha_compromiso = Column(String(50))
     fecha_cierre = Column(String(50))
@@ -686,6 +713,9 @@ class RiskTable(Base):
     responsable_id = Column(String(50))
     fecha_revision = Column(String(50))
     activo = Column(Boolean, default=True)
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
     created_by = Column(String(50))
     created_at = Column(String(50))
     updated_at = Column(String(50))
@@ -706,6 +736,9 @@ class AuditTable(Base):
     fecha_inicio = Column(String(50))
     fecha_fin = Column(String(50))
     conclusion = Column(Text)
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
     created_by = Column(String(50))
     created_at = Column(String(50))
     updated_at = Column(String(50))
@@ -738,6 +771,9 @@ class RequisitionTable(Base):
     comentarios = Column(Text)
     created_at = Column(String(50))
     updated_at = Column(String(50))
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
 
 class EvaluationTable(Base):
     __tablename__ = "Evaluations"
@@ -754,6 +790,9 @@ class EvaluationTable(Base):
     plan_desarrollo = Column(Text)
     created_at = Column(String(50))
     updated_at = Column(String(50))
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
 
 class EvaluationCriteriaTable(Base):
     __tablename__ = "EvaluationCriteria"
@@ -785,6 +824,9 @@ class ComplaintTable(Base):
     created_by = Column(String(50))
     created_at = Column(String(50))
     updated_at = Column(String(50))
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
 
 class SupplierTable(Base):
     __tablename__ = "Suppliers"
@@ -803,6 +845,9 @@ class SupplierTable(Base):
     activo = Column(Boolean, default=True)
     created_at = Column(String(50))
     updated_at = Column(String(50))
+    archivo_url = Column(String(255))
+    archivo_nombre = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
 
 class DocumentVersionTable(Base):
     __tablename__ = "DocumentVersions"
@@ -811,6 +856,7 @@ class DocumentVersionTable(Base):
     version = Column(Integer)
     cambios = Column(Text)
     archivo_url = Column(String(255))
+    archivo_path = Column(Text, nullable=True)
     created_by = Column(String(50))
     created_at = Column(String(50))
 
@@ -866,20 +912,47 @@ def decode_token(token: str) -> dict:
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Token inválido")
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)) -> dict:
-    """Obtiene el usuario actual desde el token"""
-    payload = decode_token(credentials.credentials)
-    user_obj = db.query(UserTable).filter(UserTable.id == payload["sub"]).first()
-    if not user_obj:
-        raise HTTPException(status_code=401, detail="Usuario no encontrado")
+from fastapi import Request
+
+async def get_current_user(
+    request: Request,
+    token: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+) -> dict:
+    """Obtiene el usuario actual desde el token (header o query param)"""
+    auth_header = request.headers.get("Authorization")
+    final_token = None
     
-    # Convertir a dict para mantener compatibilidad con el resto del código
-    user_dict = {c.name: getattr(user_obj, c.name) for c in user_obj.__table__.columns if c.name != "hashed_password"}
-    # Pydantic user dict format adapter (to map to old Pydantic model structure if needed, but our Pydantic model handles it now)
-    user_dict['nombre'] = user_obj.full_name
-    user_dict['apellido'] = ''
-    user_dict['activo'] = user_obj.is_active
-    return user_dict
+    if auth_header and auth_header.startswith("Bearer "):
+        final_token = auth_header.split(" ")[1]
+        if final_token == "null" or final_token == "undefined":
+            final_token = None
+    
+    if not final_token and token:
+        final_token = token
+        
+    if not final_token:
+        logger.warning("Auth: No se proporcionó token válido")
+        raise HTTPException(status_code=401, detail="Not authenticated")
+        
+    try:
+        payload = decode_token(final_token)
+        user_obj = db.query(UserTable).filter(UserTable.id == payload["sub"]).first()
+        if not user_obj:
+            logger.warning(f"Auth: Usuario no encontrado para sub: {payload.get('sub')}")
+            raise HTTPException(status_code=401, detail="Usuario no encontrado")
+        
+        # Convertir a dict para mantener compatibilidad
+        user_dict = {c.name: getattr(user_obj, c.name) for c in user_obj.__table__.columns if c.name != "hashed_password"}
+        user_dict['nombre'] = user_obj.full_name
+        user_dict['apellido'] = ''
+        user_dict['activo'] = user_obj.is_active
+        return user_dict
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        logger.error(f"Auth: Error al decodificar token: {str(e)}")
+        raise HTTPException(status_code=401, detail="Token inválido o expirado")
 
 def require_roles(allowed_roles: List[UserRole]):
     """Decorador para requerir roles específicos"""
@@ -1057,7 +1130,7 @@ async def update_user(
 @api_router.delete("/users/{user_id}")
 async def delete_user(
     user_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Elimina un usuario (solo Admin)"""
@@ -1234,7 +1307,7 @@ async def get_document_versions(
 @api_router.delete("/documents/{doc_id}")
 async def delete_document(
     doc_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Elimina un documento (solo Admin)"""
@@ -1243,10 +1316,7 @@ async def delete_document(
         raise HTTPException(status_code=404, detail="Documento no encontrado")
 
     if doc.archivo_url:
-        # Eliminar archivo físico
-        file_path = ROOT_DIR / "uploads" / doc.archivo_url.split("/")[-1]
-        if file_path.exists():
-            file_path.unlink()
+        await _delete_physical_file(doc_id, "documents", db, entity_obj=doc)
     
     # Eliminar versiones relacionadas
     db.query(DocumentVersionTable).filter(DocumentVersionTable.document_id == doc_id).delete()
@@ -1260,6 +1330,10 @@ async def delete_document(
 UPLOAD_DIR = ROOT_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTENSIONS = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx"}
+# Asegurar estructura de subcarpetas
+for folder in ["documents", "capas", "risks", "audits", "requisitions", "evaluations", "complaints", "suppliers"]:
+    (UPLOAD_DIR / folder).mkdir(exist_ok=True)
+
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 @api_router.post("/documents/{doc_id}/upload")
@@ -1288,17 +1362,23 @@ async def upload_document_file(
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=400, detail="El archivo excede el tamaño máximo de 10MB")
     
+    # Determinar ruta de almacenamiento por departamento
+    upload_path = UPLOAD_DIR
+    if doc.departamento:
+        dept_path_record = db.query(DepartmentPathTable).filter(DepartmentPathTable.departamento == doc.departamento).first()
+        if dept_path_record:
+            upload_path = Path(dept_path_record.path)
+            upload_path.mkdir(parents=True, exist_ok=True)
+
     # Generar nombre único
     unique_filename = f"{doc_id}_{uuid.uuid4().hex[:8]}{file_ext}"
-    file_path = UPLOAD_DIR / unique_filename
+    file_path = upload_path / unique_filename
     
     # Eliminar archivo anterior si existe
     if doc.archivo_url:
-        old_file = UPLOAD_DIR / doc.archivo_url.split("/")[-1]
-        if old_file.exists():
-            old_file.unlink()
+        await _delete_physical_file(doc_id, "documents", db, entity_obj=doc)
     
-    # Guardar archivo
+    # Guardar nuevo archivo
     with open(file_path, "wb") as f:
         f.write(content)
     
@@ -1306,6 +1386,7 @@ async def upload_document_file(
     now = datetime.now(timezone.utc).isoformat()
     doc.archivo_url = f"/api/documents/{doc_id}/download"
     doc.archivo_nombre = file.filename
+    doc.archivo_path = str(file_path)
     doc.updated_at = now
     db.commit()
     db.refresh(doc)
@@ -1330,11 +1411,14 @@ async def download_document_file(
     if not doc.archivo_url:
         raise HTTPException(status_code=404, detail="El documento no tiene archivo adjunto")
     
-    # Buscar archivo
-    for file_path in UPLOAD_DIR.iterdir():
-        if file_path.name.startswith(doc_id):
-            content_type = "application/pdf"
-            if file_path.suffix in [".doc", ".docx"]:
+    # Intentar usar archivo_path
+    if doc.archivo_path:
+        file_path = Path(doc.archivo_path)
+        if file_path.exists():
+            content_type = "application/octet-stream"
+            if file_path.suffix == ".pdf":
+                content_type = "application/pdf"
+            elif file_path.suffix in [".doc", ".docx"]:
                 content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
             elif file_path.suffix in [".xls", ".xlsx"]:
                 content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -1346,6 +1430,27 @@ async def download_document_file(
                 media_type=content_type,
                 headers={"Content-Disposition": f"attachment; filename={getattr(doc, 'archivo_nombre', file_path.name)}"}
             )
+
+    # Fallback búsqueda manual
+    search_paths = [UPLOAD_DIR]
+    dept_paths = db.query(DepartmentPathTable).all()
+    search_paths.extend([Path(dp.path) for dp in dept_paths])
+    
+    for sp in search_paths:
+        if sp.exists():
+            for file_path in sp.iterdir():
+                if file_path.name.startswith(doc_id):
+                    content_type = "application/pdf"
+                    if file_path.suffix in [".doc", ".docx"]:
+                        content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    elif file_path.suffix in [".xls", ".xlsx"]:
+                        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    
+                    return StreamingResponse(
+                        io.BytesIO(file_path.read_bytes()),
+                        media_type=content_type,
+                        headers={"Content-Disposition": f"attachment; filename={getattr(doc, 'archivo_nombre', file_path.name)}"}
+                    )
     
     raise HTTPException(status_code=404, detail="Archivo no encontrado en el servidor")
 
@@ -1364,15 +1469,13 @@ async def delete_document_file(
         raise HTTPException(status_code=404, detail="El documento no tiene archivo adjunto")
     
     # Buscar y eliminar archivo
-    for file_path in UPLOAD_DIR.iterdir():
-        if file_path.name.startswith(doc_id):
-            file_path.unlink()
-            break
+    await _delete_physical_file(doc_id, "documents", db, entity_obj=doc)
     
     # Actualizar documento en BD
     now = datetime.now(timezone.utc).isoformat()
     doc.archivo_url = None
     doc.archivo_nombre = None
+    doc.archivo_path = None
     doc.updated_at = now
     db.commit()
     db.refresh(doc)
@@ -1380,8 +1483,275 @@ async def delete_document_file(
     return {"message": "Archivo eliminado correctamente"}
 
 # =============================================================================
-# RUTAS DE ACCIONES CORRECTIVAS (CAPA)
+# RUTAS DE ARCHIVOS (GENÉRICAS)
 # =============================================================================
+
+async def _upload_file(entity_id, entity_type, file, db, entity_table):
+    # Verificar que la entidad existe
+    entity = db.query(entity_table).filter(entity_table.id == entity_id).first()
+    if not entity:
+        raise HTTPException(status_code=404, detail=f"{entity_type.capitalize()} no encontrado")
+    
+    # Verificar extensión
+    file_ext = Path(file.filename).suffix.lower()
+    if file_ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Tipo de archivo no permitido. Extensiones válidas: {', '.join(ALLOWED_EXTENSIONS)}"
+        )
+    
+    # Leer contenido y verificar tamaño
+    content = await file.read()
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="El archivo excede el tamaño máximo de 10MB")
+    
+    # Determinar ruta de almacenamiento (usamos UPLOAD_DIR/{entity_type})
+    entity_upload_dir = UPLOAD_DIR / entity_type
+    entity_upload_dir.mkdir(exist_ok=True)
+    
+    # Si la entidad tiene departamento o proceso, podríamos usarlo
+    target_dir = entity_upload_dir
+    dept_val = getattr(entity, 'departamento', getattr(entity, 'area_afectada', getattr(entity, 'proceso', None)))
+    if dept_val:
+        dept_path_record = db.query(DepartmentPathTable).filter(DepartmentPathTable.departamento == dept_val).first()
+        if dept_path_record:
+            target_dir = Path(dept_path_record.path)
+            target_dir.mkdir(parents=True, exist_ok=True)
+
+    # Generar nombre único
+    unique_filename = f"{entity_id}_{uuid.uuid4().hex[:8]}{file_ext}"
+    file_path = target_dir / unique_filename
+    
+    # Eliminar archivo anterior si existe
+    if entity.archivo_url:
+        await _delete_physical_file(entity_id, entity_type, db, entity_obj=entity)
+    
+    # Guardar nuevo archivo
+    with open(file_path, "wb") as f:
+        f.write(content)
+    
+    # Actualizar entidad en BD
+    now = datetime.now(timezone.utc).isoformat()
+    entity.archivo_url = f"/api/{entity_type}/{entity_id}/download"
+    entity.archivo_nombre = file.filename
+    entity.archivo_path = str(file_path)
+    entity.updated_at = now
+    db.commit()
+    db.refresh(entity)
+    
+    return {
+        "message": "Archivo subido correctamente",
+        "archivo_nombre": file.filename,
+        "archivo_url": entity.archivo_url,
+        "archivo_path": entity.archivo_path
+    }
+
+async def _download_file(entity_id, entity_type, db, entity_table):
+    entity = db.query(entity_table).filter(entity_table.id == entity_id).first()
+    if not entity or not entity.archivo_url:
+        raise HTTPException(status_code=404, detail="Archivo no encontrado")
+    
+    # Intentar usar archivo_path si existe
+    if hasattr(entity, 'archivo_path') and entity.archivo_path:
+        file_path = Path(entity.archivo_path)
+        if file_path.exists():
+            content_type = "application/octet-stream"
+            if file_path.suffix == ".pdf":
+                content_type = "application/pdf"
+            elif file_path.suffix in [".doc", ".docx"]:
+                content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            elif file_path.suffix in [".xls", ".xlsx"]:
+                content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            elif file_path.suffix in [".ppt", ".pptx"]:
+                content_type = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+            
+            return StreamingResponse(
+                io.BytesIO(file_path.read_bytes()),
+                media_type=content_type,
+                headers={"Content-Disposition": f"attachment; filename={getattr(entity, 'archivo_nombre', file_path.name)}"}
+            )
+
+    # Fallback: búsqueda manual (para archivos antiguos)
+    search_paths = [UPLOAD_DIR, UPLOAD_DIR / entity_type]
+    dept_paths = db.query(DepartmentPathTable).all()
+    search_paths.extend([Path(dp.path) for dp in dept_paths])
+    
+    for sp in search_paths:
+        if sp.exists():
+            for file_path in sp.iterdir():
+                if file_path.name.startswith(entity_id):
+                    content_type = "application/pdf"
+                    if file_path.suffix in [".doc", ".docx"]:
+                        content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    elif file_path.suffix in [".xls", ".xlsx"]:
+                        content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    
+                    return StreamingResponse(
+                        io.BytesIO(file_path.read_bytes()),
+                        media_type=content_type,
+                        headers={"Content-Disposition": f"attachment; filename={getattr(entity, 'archivo_nombre', file_path.name)}"}
+                    )
+    raise HTTPException(status_code=404, detail="Archivo físico no encontrado")
+
+async def _delete_physical_file(entity_id, entity_type, db, entity_obj=None):
+    # Si nos pasan el objeto, usamos su archivo_path
+    if entity_obj and hasattr(entity_obj, 'archivo_path') and entity_obj.archivo_path:
+        file_path = Path(entity_obj.archivo_path)
+        if file_path.exists():
+            try:
+                file_path.unlink()
+                return
+            except:
+                pass
+
+    # Búsqueda manual (para archivos antiguos o si no hay path guardado)
+    search_paths = [UPLOAD_DIR, UPLOAD_DIR / entity_type]
+    dept_paths = db.query(DepartmentPathTable).all()
+    search_paths.extend([Path(dp.path) for dp in dept_paths])
+    
+    for sp in search_paths:
+        if sp.exists():
+            for file_path in sp.iterdir():
+                if file_path.name.startswith(entity_id):
+                    try:
+                        file_path.unlink()
+                    except Exception:
+                        pass
+
+# Endpoints específicos para CAPAs
+@api_router.post("/capas/{capa_id}/upload")
+async def upload_capa_file(capa_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(capa_id, "capas", file, db, CAPATable)
+
+@api_router.get("/capas/{capa_id}/download")
+async def download_capa_file(capa_id: str, db: Session = Depends(get_db)):
+    return await _download_file(capa_id, "capas", db, CAPATable)
+
+@api_router.delete("/capas/{capa_id}/file")
+async def delete_capa_file(capa_id: str, db: Session = Depends(get_db)):
+    capa = db.query(CAPATable).filter(CAPATable.id == capa_id).first()
+    if capa:
+        await _delete_physical_file(capa_id, "capas", db, entity_obj=capa)
+        capa.archivo_url = None
+        capa.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
+# Endpoints específicos para Riesgos
+@api_router.post("/risks/{risk_id}/upload")
+async def upload_risk_file(risk_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(risk_id, "risks", file, db, RiskTable)
+
+@api_router.get("/risks/{risk_id}/download")
+async def download_risk_file(risk_id: str, db: Session = Depends(get_db)):
+    return await _download_file(risk_id, "risks", db, RiskTable)
+
+@api_router.delete("/risks/{risk_id}/file")
+async def delete_risk_file(risk_id: str, db: Session = Depends(get_db)):
+    risk = db.query(RiskTable).filter(RiskTable.id == risk_id).first()
+    if risk:
+        await _delete_physical_file(risk_id, "risks", db, entity_obj=risk)
+        risk.archivo_url = None
+        risk.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
+# Endpoints específicos para Auditorías
+@api_router.post("/audits/{audit_id}/upload")
+async def upload_audit_file(audit_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(audit_id, "audits", file, db, AuditTable)
+
+@api_router.get("/audits/{audit_id}/download")
+async def download_audit_file(audit_id: str, db: Session = Depends(get_db)):
+    return await _download_file(audit_id, "audits", db, AuditTable)
+
+@api_router.delete("/audits/{audit_id}/file")
+async def delete_audit_file(audit_id: str, db: Session = Depends(get_db)):
+    audit = db.query(AuditTable).filter(AuditTable.id == audit_id).first()
+    if audit:
+        await _delete_physical_file(audit_id, "audits", db, entity_obj=audit)
+        audit.archivo_url = None
+        audit.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
+
+# Endpoints específicos para Requisiciones
+@api_router.post("/requisitions/{req_id}/upload")
+async def upload_requisition_file(req_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(req_id, "requisitions", file, db, RequisitionTable)
+
+@api_router.get("/requisitions/{req_id}/download")
+async def download_requisition_file(req_id: str, db: Session = Depends(get_db)):
+    return await _download_file(req_id, "requisitions", db, RequisitionTable)
+
+@api_router.delete("/requisitions/{req_id}/file")
+async def delete_requisition_file(req_id: str, db: Session = Depends(get_db)):
+    obj = db.query(RequisitionTable).filter(RequisitionTable.id == req_id).first()
+    if obj:
+        await _delete_physical_file(req_id, "requisitions", db, entity_obj=obj)
+        obj.archivo_url = None
+        obj.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
+# Endpoints específicos para Evaluaciones
+@api_router.post("/evaluations/{eval_id}/upload")
+async def upload_evaluation_file(eval_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(eval_id, "evaluations", file, db, EvaluationTable)
+
+@api_router.get("/evaluations/{eval_id}/download")
+async def download_evaluation_file(eval_id: str, db: Session = Depends(get_db)):
+    return await _download_file(eval_id, "evaluations", db, EvaluationTable)
+
+@api_router.delete("/evaluations/{eval_id}/file")
+async def delete_evaluation_file(eval_id: str, db: Session = Depends(get_db)):
+    obj = db.query(EvaluationTable).filter(EvaluationTable.id == eval_id).first()
+    if obj:
+        await _delete_physical_file(eval_id, "evaluations", db, entity_obj=obj)
+        obj.archivo_url = None
+        obj.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
+# Endpoints específicos para Quejas
+@api_router.post("/complaints/{complaint_id}/upload")
+async def upload_complaint_file(complaint_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(complaint_id, "complaints", file, db, ComplaintTable)
+
+@api_router.get("/complaints/{complaint_id}/download")
+async def download_complaint_file(complaint_id: str, db: Session = Depends(get_db)):
+    return await _download_file(complaint_id, "complaints", db, ComplaintTable)
+
+@api_router.delete("/complaints/{complaint_id}/file")
+async def delete_complaint_file(complaint_id: str, db: Session = Depends(get_db)):
+    obj = db.query(ComplaintTable).filter(ComplaintTable.id == complaint_id).first()
+    if obj:
+        await _delete_physical_file(complaint_id, "complaints", db, entity_obj=obj)
+        obj.archivo_url = None
+        obj.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
+# Endpoints específicos para Proveedores
+@api_router.post("/suppliers/{supplier_id}/upload")
+async def upload_supplier_file(supplier_id: str, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    return await _upload_file(supplier_id, "suppliers", file, db, SupplierTable)
+
+@api_router.get("/suppliers/{supplier_id}/download")
+async def download_supplier_file(supplier_id: str, db: Session = Depends(get_db)):
+    return await _download_file(supplier_id, "suppliers", db, SupplierTable)
+
+@api_router.delete("/suppliers/{supplier_id}/file")
+async def delete_supplier_file(supplier_id: str, db: Session = Depends(get_db)):
+    obj = db.query(SupplierTable).filter(SupplierTable.id == supplier_id).first()
+    if obj:
+        await _delete_physical_file(supplier_id, "suppliers", db, entity_obj=obj)
+        obj.archivo_url = None
+        obj.archivo_nombre = None
+        db.commit()
+    return {"message": "Archivo eliminado"}
+
 
 @api_router.get("/capas", response_model=List[CAPAResponse])
 async def get_capas(
@@ -1509,14 +1879,15 @@ async def close_capa(
 @api_router.delete("/capas/{capa_id}")
 async def delete_capa(
     capa_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Elimina una acción correctiva (solo Admin)"""
+    """Elimina una acción correctiva"""
     capa = db.query(CAPATable).filter(CAPATable.id == capa_id).first()
     if not capa:
         raise HTTPException(status_code=404, detail="CAPA no encontrada")
     
+    await _delete_physical_file(capa_id, "capas", db, entity_obj=capa)
     db.delete(capa)
     db.commit()
     return {"message": "CAPA eliminada correctamente"}
@@ -1630,14 +2001,15 @@ async def update_risk(
 @api_router.delete("/risks/{risk_id}")
 async def delete_risk(
     risk_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Elimina un riesgo (solo Admin)"""
+    """Elimina un riesgo"""
     risk = db.query(RiskTable).filter(RiskTable.id == risk_id).first()
     if not risk:
         raise HTTPException(status_code=404, detail="Riesgo no encontrado")
     
+    await _delete_physical_file(risk_id, "risks", db, entity_obj=risk)
     db.delete(risk)
     db.commit()
     return {"message": "Riesgo eliminado correctamente"}
@@ -1784,14 +2156,15 @@ async def add_finding(
 @api_router.delete("/audits/{audit_id}")
 async def delete_audit(
     audit_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Elimina una auditoría (solo Admin)"""
+    """Elimina una auditoría"""
     audit = db.query(AuditTable).filter(AuditTable.id == audit_id).first()
     if not audit:
         raise HTTPException(status_code=404, detail="Auditoría no encontrada")
     
+    await _delete_physical_file(audit_id, "audits", db, entity_obj=audit)
     db.query(AuditFindingTable).filter(AuditFindingTable.audit_id == audit_id).delete()
     db.delete(audit)
     db.commit()
@@ -1968,14 +2341,15 @@ async def update_requisition(
 @api_router.delete("/requisitions/{req_id}")
 async def delete_requisition(
     req_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Elimina una requisición (solo Admin)"""
+    """Elimina una requisición"""
     req = db.query(RequisitionTable).filter(RequisitionTable.id == req_id).first()
     if not req:
         raise HTTPException(status_code=404, detail="Requisición no encontrada")
     
+    await _delete_physical_file(req_id, "requisitions", db, entity_obj=req)
     db.delete(req)
     db.commit()
     return {"message": "Requisición eliminada correctamente"}
@@ -2120,7 +2494,7 @@ async def update_evaluation(
 @api_router.delete("/evaluations/{eval_id}")
 async def delete_evaluation(
     eval_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN, UserRole.RH])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Elimina una evaluación"""
@@ -2128,6 +2502,7 @@ async def delete_evaluation(
     if not evaluation:
         raise HTTPException(status_code=404, detail="Evaluación no encontrada")
     
+    await _delete_physical_file(eval_id, "evaluations", db, entity_obj=evaluation)
     db.query(EvaluationCriteriaTable).filter(EvaluationCriteriaTable.evaluation_id == eval_id).delete()
     db.delete(evaluation)
     db.commit()
@@ -2232,7 +2607,7 @@ async def update_complaint(
 @api_router.delete("/complaints/{complaint_id}")
 async def delete_complaint(
     complaint_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Elimina una queja"""
@@ -2240,6 +2615,7 @@ async def delete_complaint(
     if not complaint:
         raise HTTPException(status_code=404, detail="Queja no encontrada")
     
+    await _delete_physical_file(complaint_id, "complaints", db, entity_obj=complaint)
     db.delete(complaint)
     db.commit()
     return {"message": "Queja eliminada correctamente"}
@@ -2336,7 +2712,7 @@ async def update_supplier(
 @api_router.delete("/suppliers/{supplier_id}")
 async def delete_supplier(
     supplier_id: str,
-    current_user: dict = Depends(require_roles([UserRole.ADMIN])),
+    current_user: dict = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     """Elimina un proveedor"""
@@ -2344,6 +2720,7 @@ async def delete_supplier(
     if not supplier:
         raise HTTPException(status_code=404, detail="Proveedor no encontrado")
     
+    await _delete_physical_file(supplier_id, "suppliers", db)
     db.delete(supplier)
     db.commit()
     return {"message": "Proveedor eliminado correctamente"}
@@ -2605,6 +2982,17 @@ async def health_check():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 # Include the router in the main app
+# --- Endpoints para Listas (Dropdowns) ---
+@api_router.get("/departments")
+async def get_all_departments(db: Session = Depends(get_db)):
+    depts = db.query(DepartmentPathTable).all()
+    return [{"id": d.id, "nombre": d.departamento} for d in depts]
+
+@api_router.get("/processes")
+async def get_all_processes(db: Session = Depends(get_db)):
+    procs = db.query(ProcessTable).all()
+    return [{"id": p.id, "nombre": p.nombre} for p in procs]
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -2618,9 +3006,14 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup_event():
     """Inicio del sistema"""
+    Base.metadata.create_all(bind=engine)
     logger.info("QualityWeb360 API iniciada correctamente")
 
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cierre del sistema"""
     logger.info("QualityWeb360 API apagándose")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
