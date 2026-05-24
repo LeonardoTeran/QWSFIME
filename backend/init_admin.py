@@ -1,10 +1,11 @@
 from sqlalchemy.orm import Session
-from database import engine, SessionLocal
+from database import engine, SessionLocal, Base
 from server import UserTable, hash_password
 import uuid
 from datetime import datetime, timezone
 
 def init_admin():
+    Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
         admin = db.query(UserTable).filter(UserTable.email == "admin@qms.com").first()

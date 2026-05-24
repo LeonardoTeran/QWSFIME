@@ -11,8 +11,8 @@ def seed_paths():
     db = SessionLocal()
 
     # Rutas por defecto
-    root_dir = Path(os.path.dirname(os.path.abspath(__file__))).parent
-    uploads_dir = root_dir / "uploads"
+    backend_dir = Path(os.path.dirname(os.path.abspath(__file__)))
+    uploads_dir = backend_dir / "uploads"
     
     depts = [
         {"departamento": "Calidad", "path": str(uploads_dir / "calidad")},
